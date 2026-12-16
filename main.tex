@@ -1371,6 +1371,31 @@ Adding the eight spatial features reduced log RMSE and MdAPE for all six models.
 
 The gains were less consistent when we measured errors in VND. MAE fell from 3.25 to 3.16 billion VND for the linear models and from 2.49 to 2.46 billion VND for Random Forest. It stayed at 2.44 billion VND for LightGBM at the precision shown and rose from 2.47 to 2.50 billion VND for XGBoost.
 
+\section{Demo}
+\label{sec:demo}
+
+We built a Gradio demo to estimate the asking price of a house in Hanoi. We chose LightGBM with all 41 features because it achieved the lowest log RMSE (0.1282) on the combined test set.
+
+Figure~\ref{fig:demo} shows a 2026 example for a 60~m$^2$ street-front house on Tran Duy Hung Street in Cau Giay District. The house has five floors, four bedrooms and a frontage of five metres. When the user clicks Predict, the app uses the supplied coordinates to calculate spatial features.
+
+\begin{figure}[H]
+    \centering
+    % Show the input form once and the results panel from the second screenshot.
+    \begin{subfigure}[t]{0.485\linewidth}
+        \centering
+        \includegraphics[width=\linewidth,trim=148bp 254bp 1026bp 18bp,clip]{Image/demo-1.jpg}
+        \caption{Property details and location}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.485\linewidth}
+        \centering
+        \includegraphics[width=\linewidth,trim=1026bp 254bp 148bp 18bp,clip]{Image/demo-2.jpg}
+        \caption{Estimated asking price and spatial features}
+    \end{subfigure}
+    \caption{Asking price prediction for a street-front house in Cau Giay District}
+    \label{fig:demo}
+\end{figure}
+
+\clearpage
 % Answer all four research questions explicitly, relating final model results to EDA.
 % Distinguish associations, predictive contributions, and causal claims.
 % Discuss selection bias, sample composition, missingness, coordinate uncertainty,
@@ -1403,9 +1428,9 @@ Second, GPS coordinates are missing for part of the listings, especially in the 
 Third, we only have data for two periods, 2020 and 2026, which is not enough to measure the effect of time precisely or to study trends between these years. In addition, the 2020 dataset has fewer features than the 2026 data, so many values had to be imputed. The OpenStreetMap features describe the city in 2026, even for 2020 listings. 
 Finally, villas and townhouses are rare in the test set, and listings above 100 billion VND are hard to predict, so results for these groups are less reliable. 
 
+\Needspace{8\baselineskip}
 \subsection{Future work}
 % Suggest transaction data, more time periods, and spatial/temporal validation.
-% Mention a user interface only as future work unless an actual demo is developed.
 Several extensions could improve this work. 
 
 Collecting data over more years would allow a better analysis of how prices change over time. Using real transaction prices, if they become available, would make the model closer to the true market value. Better geocoding would give more accurate coordinates for every listing, and travel times could replace straight-line distances. Information about urban planning projects, such as new metro lines or roads, could also be added as features. 
