@@ -829,7 +829,7 @@ Figure~\ref{fig:eda-categorical-distributions} compares category shares among li
 \label{fig:eda-categorical-distributions}
 \end{figure}
 
-Among listings with legal information, 98.83\% in 2020 and 99.11\% in 2026 reported a title certificate. Of the 9,297 listings with furniture information in 2026, 77.71\% reported the category Nội thất đầy đủ. Only 2,166 listings reported direction in 2026, with southeast the most common response (621 listings). These proportions alone cannot establish how the properties differ in price.
+Among listings with legal information, 98.83\% in 2020 and 99.11\% in 2026 reported a title certificate. We excluded legal status from the predictive models because of its severe category imbalance and low variability. Of the 9,297 listings with furniture information in 2026, 77.71\% reported the category Nội thất đầy đủ. These proportions alone cannot establish how the properties differ in price.
 
 \subsection{Bivariate analysis of features and prices}
 
@@ -870,9 +870,20 @@ Bathrooms & -- & -- & 0.522 & 8,969 \\
 
 As shown in Table~\ref{tab:eda-structure-price}, all six variables have positive correlations with total price where data are available. Larger areas, wider frontages and access roads, and higher floor and room counts tend to accompany higher total prices. Area has the strongest correlation in both periods, with Spearman coefficients of 0.671 in 2020 and 0.785 in 2026. In the 2026 sample, alley width and frontage also show relatively strong positive correlations of 0.708 and 0.619, respectively.
 
-However, these correlations do not establish that each variable independently increases price. For example, a property with wider road access may also be classified as Nhà mặt phố, have a larger area, or be located in a more expensive neighborhood. The observed price difference cannot therefore be attributed to road width alone. Similarly, properties with more floors or rooms may also be larger, and the correlations do not separate the contributions of these variables.
+These correlations do not isolate the effect of each feature. For example, homes on wider roads may also be larger or lie in more expensive neighbourhoods. Homes with more floors or rooms may also have more floor space.
 
 \clearpage
+Figure~\ref{fig:eda-price-coordinates} compares median asking prices per square metre on a $28 \times 28$ grid. The first two maps share a colour scale. The third divides the 2026 median by the 2020 median for each cell with at least five listings in each year.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Image/eda/median_price_coordinates.pdf}
+\caption[Median unit prices by location and year]{Median unit prices in million VND/m\textsuperscript{2} in 2020 and 2026 and their ratio (2026/2020). The cyan star marks Hoàn Kiếm Lake and the green diamond marks Keangnam Landmark 72.}
+\label{fig:eda-price-coordinates}
+\end{figure}
+
+Across the 217 cells with enough listings in both years, the median ratio was 3.03. Both years show higher median unit prices near Hoàn Kiếm Lake than on the western outskirts. Estimated coordinates limit the precision of the 2020 map.
+
 \subsubsection{Relationship between categorical variables and prices}
 
 For categorical variables, we compare total prices across property types, districts, legal categories, furniture categories, sources, and collection years. Direction is not analyzed further because it is missing for 85.4\% of 2026 listings and unavailable in 2020.
@@ -926,10 +937,10 @@ Districts also differ in total price. Hoan Kiem has the highest 2026 median at 8
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
 Group & $n$ & Median & $n$ & Median \\
 \midrule
-Title certificate & 44,634 & \textbf{3.60} & 12,972 & \textbf{15.70} \\
-Pending certificate & 288 & 3.35 & 25 & 6.50 \\
-Handwritten documents & -- & -- & 22 & 3.95 \\
-Other & 239 & 2.70 & 70 & 6.60 \\
+Đã có sổ & 44,634 & \textbf{3.60} & 12,972 & \textbf{15.70} \\
+Đang chờ sổ & 288 & 3.35 & 25 & 6.50 \\
+Giấy tờ viết tay & -- & -- & 22 & 3.95 \\
+Khác & 239 & 2.70 & 70 & 6.60 \\
 \bottomrule
 \end{tabular}
 \end{table}
