@@ -1,0 +1,1424 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1,T5]{fontenc}
+\usepackage[vietnamese,english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{array,booktabs,multirow,longtable,pifont,needspace}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage[margin=1in,headsep=0.25in]{geometry}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage[colorlinks=false,pdfborder={0 0 0}]{hyperref}
+\usepackage{comment}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setcounter{tocdepth}{2}
+\titlespacing{\section}{0pt}{*2}{*1}
+
+% Code-listing configuration is inlined here; code_style.tex is not required.
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2
+}
+\lstset{style=mystyle}
+% An invisible paragraph allows page breaks between otherwise empty headings.
+\newcommand{\outlineplaceholder}{\mbox{}\par}
+\hypersetup{pdftitle={Hanoi House Price Prediction},pdfauthor={Group 11}}
+
+\begin{document}
+
+% Cover is the only external TeX file used by this document.
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+    \thispagestyle{empty}
+    \input{Content/Cover}
+\end{titlepage}
+
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+We studied how house prices in Hanoi vary with property size, type, and location. We also tested whether information about nearby services and transport helps predict the prices sellers ask for their homes. We combined the Hanoi Housing Dataset (2020) with listings collected from Batdongsan and Nha Tot in 2026. After cleaning and combining the data, we used 82,962 listings to compare six models. We found that larger homes generally had higher prices and that prices varied across districts and property types. We trained Linear Regression, Ridge, Lasso, Random Forest, LightGBM, and XGBoost with two sets of features. The first set included 33 features, such as house size, district, and coordinates. The second added eight spatial features, including distance to Hoan Kiem Lake and the number of bus stops within 1~km. We used five-fold cross-validation to tune each model. On the test set, all three tree-based models performed better than the linear models. LightGBM had the lowest root mean squared error (RMSE) on the log price scale (0.1282) and the highest $R^2$ on that scale (0.8929). Random Forest had the lowest median absolute percentage error (14.50\%). Adding the eight spatial features reduced log RMSE by 0.4\% to 2.6\% across the six models.
+
+\textbf{Keywords:} Hanoi, house price prediction, spatial features, exploratory data analysis, regression.
+\clearpage
+
+\phantomsection
+\addcontentsline{toc}{section}{Member contributions}
+\begingroup
+\begin{center}
+    \textbf{\Large Member information \& contribution}
+\end{center}
+
+\renewcommand{\arraystretch}{1.3}
+\setlength{\tabcolsep}{6pt}
+
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|p{4cm}|c|p{9cm}|}
+\hline
+\textbf{Member name} & \textbf{Student ID} & \textbf{Specific tasks \& contributions} \\
+\hline
+Lê Vũ Bảo Châu & 20235900 & Crawled listings from Batdongsan and Nha Tot, summarized the data collected from each source, and wrote the data collection section. \\
+\hline
+Trương Minh Hằng & 20235928 & Conducted exploratory data analysis, prepared the figures and tables, and wrote up the findings on property characteristics, location, and prices. \\
+\hline
+Khổng Quỳnh Hương & 20235944 & Trained and evaluated Lasso and Random Forest, compared their results across feature sets, and wrote the corresponding methods and results. \\
+\hline
+Nguyễn Bích Loan & 20235966 & Trained and evaluated LightGBM and XGBoost, compared their results across feature sets, and wrote the corresponding methods and results. \\
+\hline
+Ngô Minh Ngọc & 20235984 & Cleaned, integrated, and enriched the datasets, summarized changes in data quality and coverage, and wrote the data preparation sections. \\
+\hline
+Cassan Liliane Eve & 20260095 & Trained and evaluated Linear Regression and Ridge Regression, compared their results across feature sets, and wrote the corresponding methods and results. \\
+\hline
+\end{tabular}%
+}
+\par\medskip
+\endgroup
+\clearpage
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+% Suggested main-text length: 30--35 pages, excluding appendices.
+% Only headings are filled. Writing guidance remains in comments throughout.
+% Record counts must be labeled by processing stage; do not mix EDA and model data.
+
+\section{Introduction}
+\label{sec:introduction}
+% Suggested length: 2 pages.
+
+\subsection{Motivation}
+Hanoi’s house prices have become a hot issue, with years of inflated increases and, more recently, strong influence from urban planning. Predicting house prices is a supervised regression problem. Our objectives are to (1) explore the distributions and patterns of house prices across districts and time periods, (2) examine the relationships among property characteristics and house prices, (3) develop and evaluate models to estimate house prices based on the available features.
+
+
+\subsection{Scope}
+
+The scope of our project is as follows:
+
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item \textbf{Location:} We only study Hanoi. We collected data from all 30 old districts (12 urban districts, 17 rural districts and Sơn Tây town). We still use the old district names because the websites and the 2020 dataset use them. Small suburban districts with few listings are grouped into one group when we build the model.
+    \item \textbf{Property type:} We only study houses sold with land, including alley houses (nhà ngõ, hẻm), street-front houses (nhà mặt phố), townhouses (nhà liền kề) and villas (biệt thự). We do not include apartments, land plots or houses for rent, because their prices work differently.
+    \item \textbf{Time:} We use two time periods. The first one is the data we crawled from 4 to 7 October 2026 (most listings were posted from September to November 2026). The second one is a public dataset with listings posted mostly from June to August 2020. We use 80\% of the listings from each year for training and the remaining 20\% for testing, splitting the data by district within each year.
+    \item \textbf{Target:} We predict the total price of a house (in VND, using $\log_{10}$ of the price). This is not the real selling price, because real selling prices are not public.
+    \item \textbf{Data:} We only collect public pages, without logging in. Personal information such as seller names and phone numbers is not used.
+    \item \textbf{Models:} We compare six models: Linear Regression, Ridge, Lasso, Random Forest, LightGBM and XGBoost, using cross-validation and a test set.
+\end{itemize}
+
+We do not try to forecast future prices or measure the exact effect of each planning project.
+
+\subsection{Research questions}
+We combine web scraping, exploratory data analysis, and predictive modeling to answer the following four research questions.
+
+\begin{enumerate}
+    \item How are property size, type, and location associated with housing prices?
+    \item How do price and unit-price distributions differ between the 2020 and 2026 samples, considering differences in property composition and location?
+    \item How do linear and tree-based models compare in predicting house prices in Hanoi?
+    \item Do additional spatial features improve prediction over the base features?
+\end{enumerate}
+% If hypotheses are required, formulate H1--H4 as expectations to be evaluated.
+% Do not assume that tree-based models or spatial features necessarily perform better.
+
+\subsection{Main contributions}
+The main contributions of this project are as follows:
+
+\begin{enumerate}
+    \item We collected, cleaned, and combined Hanoi housing listings from several sources into one dataset covering 2020 and 2026.
+    \item We compared prices across districts and between the two years. We also examined how prices relate to house size, type, and location.
+    \item We added eight spatial features, including the distance to Hoan Kiem Lake and the number of bus stops within 1 km of each house.
+    \item We compared six regression models with and without these eight features to see whether they improved price predictions across both years.
+\end{enumerate}
+
+\section{Background}
+\label{sec:background}
+% Suggested length: 2 pages. Explain relevance, not lengthy textbook derivations.
+
+\subsection{Data challenges}
+
+Real estate listings are written by sellers and agents to attract buyers, not for data analysis. When the data comes from several websites and from different years, as in our project, it brings several challenges:
+
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item \textbf{Inconsistent features between sources:} Each source uses its own column names, units and labels, and some features exist in one source but not in another. The same information, such as the price or the number of rooms, can be written as a number in one source and as free text in another.
+    \item \textbf{Unstructured text:} Many values are typed by hand, so numbers are mixed with units and words. They often follow the Vietnamese number format, which uses a comma as the decimal mark.
+    \item \textbf{Missing and wrong values:} Sellers often leave fields empty or enter impossible values. The pattern of missing values depends on the source.
+    \item \textbf{Duplicate listings:} The same house is often posted many times or on more than one website.
+    \item \textbf{Location:} Location strongly affects house prices, but exact coordinates are not always available, and addresses are written in many different ways.
+    \item \textbf{Different time periods:} Data from different years differs in size, coverage and price level, so it cannot be compared directly.
+    \item \textbf{Prices:} Listings only show the price the seller asks for, not the actual selling price. A few very expensive houses make the price distribution highly skewed.
+\end{itemize}
+
+These challenges shape our data preparation. We clean each source separately and map its data to a common schema before merging the datasets (Sections~\ref{sec:data-schema} and~\ref{sec:data-cleaning}). We then add location information (Section~\ref{sec:data-enrichment}).
+
+\subsection{Regression models}
+
+Regression analysis helps us understand the relationship between a set of features and a continuous variable. In our case, the features include area, number of floors, number of bedrooms and location. Price is a continuous variable, so regression is suitable for our analysis. For example, given the location of a house with an area of 60~m$^2$, 4 floors and 3 bedrooms, the model estimates its price. We train the model on listings with known prices. Because the price distribution is highly skewed to the right, we predict the logarithm of the price.
+
+We analyse two types of regression models, with three models in each group. Section~\ref{sec:model-implementation} describes how we implement them.
+
+\textbf{Linear models.} Linear Regression, Ridge Regression and Lasso Regression predict the log price as a linear combination of features. This makes it easy to see how each feature contributes to the prediction. However, these models do not automatically capture non-linear relationships or interactions between features. Outliers can affect all three models. Highly correlated features can also make individual coefficients difficult to interpret.
+
+\textbf{Tree-based models.} Random Forest, XGBoost and LightGBM combine predictions from many decision trees. Each tree uses a series of if--then rules to divide the data into groups and makes one prediction for each group. This allows the models to capture non-linear relationships and interactions automatically. They can be less sensitive to extreme feature values, but their predictions are harder to explain. We use these models to test whether capturing non-linear relationships improves prediction accuracy.
+
+\clearpage
+\section{Data collection and preparation}
+\label{sec:data}
+% Suggested length: 5--6 pages.
+% Evidence: crawl/, clean/rough_clean_data.ipynb, eda/src/merge_2020.py,
+% eda/src/filter_errors.py, and the corresponding data-quality reports.
+
+\subsection{Data sources}
+\label{sec:data-sources}
+
+In this project, our main data comes from two real estate websites that we crawled ourselves in October 2026: \texttt{batdongsan.com.vn} and \texttt{nhatot.com}.
+
+\texttt{batdongsan.com.vn} is the biggest real estate website in Vietnam, so it is our main source. We collected 15,219 listings with 37 columns, including 11,389 private houses and 3,830 street-front houses. Each listing has a table with price, area, bedrooms, bathrooms, floors, frontage, road width, direction, legal status and furniture, together with a description and a full address. About 97\% of the listings have GPS coordinates and posting dates.
+
+\texttt{nhatot.com} has fewer listings, but the data is cleaner. We collected 1,562 listings with 31 columns, divided into four house types: street-front (830), alley house (618), villa (65) and townhouse (49). On this website, the price is given as a number, and all listings have GPS coordinates and posting time. It also has some extra fields such as ward, usable area, width and length of the land.
+
+
+
+
+
+For comparison with our 2026 listings, we use a public dataset shared by ThinhLam on GitHub. We refer to it as the Hanoi Housing Dataset (2020). This dataset has 82,496 listings and 12 columns. Most listings were posted from June to August 2020 (only a few are from 2019). It covers 29 districts and four house types: alley house, street-front house, townhouse and villa.
+
+Compared with our 2026 data, this dataset has the most important features: location, house type, area, floors, bedrooms, frontage and legal status. However, it does not have the total price (we calculate it as price per m\textsuperscript{2} $\times$ area), GPS coordinates, bathrooms, furniture or house direction. How we handle these differences is explained in Section~\ref{sec:data-cleaning}.
+
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth]{Image/sources/batdongsan.png}
+\caption{Batdongsan.com.vn.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth]{Image/sources/nhatot.png}
+\caption{Nhatot.com.}
+\end{subfigure}
+\caption{Example listings on Batdongsan.com.vn and Nhatot.com.}
+\label{fig:data-source-websites}
+\end{figure}
+
+\clearpage
+\subsection{Data collection pipeline}
+\label{sec:data-pipeline}
+
+We used \texttt{curl\_cffi} to send requests because it can imitate Chrome's network behavior and reduces the risk of being blocked by Cloudflare. We also used BeautifulSoup4, lxml and regular expressions to read the HTML, and pandas to save the data as CSV and JSON files. Figure~\ref{fig:data-collection-pipeline} shows the main steps.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    stage/.style={draw=black, line width=0.7pt, rounded corners=3pt,
+        text width=2cm, minimum height=1.8cm, inner xsep=2.5pt,
+        align=center, font=\footnotesize\bfseries},
+    bdsstage/.style={stage, fill=white},
+    ntstage/.style={stage, text width=2.4cm, fill=white},
+    raw/.style={stage, fill=white},
+    flow/.style={-{Latex[length=2mm]}, thick, draw=black}
+]
+\node[anchor=west, font=\small\bfseries, text=black] at (-1.25,1.2) {batdongsan.com.vn};
+\node[bdsstage] (b1) at (0,0) {Step 1.\\Create URLs};
+\node[bdsstage] (b2) at (2.5,0) {Step 2.\\Go through\\all pages};
+\node[bdsstage] (b3) at (5,0) {Step 3.\\Read listing\\cards};
+\node[bdsstage] (b4) at (7.5,0) {Step 4.\\Read detail\\pages};
+\node[bdsstage] (b5) at (10,0) {Step 5.\\Add\\coordinates\\and dates};
+\node[raw] (braw) at (12.5,0) {Batdongsan\\raw files};
+
+\node[anchor=west, font=\small\bfseries, text=black] at (-1.25,-1.9) {nhatot.com};
+\node[ntstage] (n1) at (0,-3.1) {Step 1.\\Read JSON data};
+\node[ntstage] (n2) at (3.125,-3.1) {Step 2.\\Go through pages};
+\node[ntstage] (n3) at (6.25,-3.1) {Step 3.\\Filter old listings};
+\node[ntstage] (n4) at (9.375,-3.1) {Step 4.\\Read details};
+\node[raw] (nraw) at (12.5,-3.1) {Nha Tot\\raw files};
+\foreach \sourceNode/\targetNode in {b1/b2,b2/b3,b3/b4,b4/b5,b5/braw,n1/n2,n2/n3,n3/n4,n4/nraw}{
+    \draw[flow] (\sourceNode.east) -- (\targetNode.west);
+}
+\end{tikzpicture}
+\caption{Data collection pipeline for Batdongsan and Nha Tot, with separate raw files for each source.}
+\label{fig:data-collection-pipeline}
+\end{figure}
+
+\subsubsection{Crawling batdongsan.com.vn}
+
+\paragraph{Step 1. create URLs} URLs were generated from the district, property category and page number, covering all 30 districts. The crawler was set up for 4 categories, but the final data only keeps 2 of them: private houses and street-front houses.
+
+\paragraph{Step 2. go through all pages} On the first page, the crawler reads the last page number from the pagination bar. Then it visits every page until the last page, an empty page or a 404 error.
+
+\paragraph{Step 3. read listing cards} For each listing on a page, we get the ID, link, title, price, area and location. We also read embedded listing metadata to get district, ward and street IDs. If a district has no result, the website shows suggested listings from other districts, so we skip them. Repeated VIP listings are removed by checking the ID.
+
+\paragraph{Step 4. read detail pages} We open each listing and collect all fields in the information table (price, area, bedrooms, bathrooms, direction, frontage, legal status, floors, furniture, \ldots), plus the description and full address. We keep the raw text and do not clean anything at this step.
+
+\paragraph{Step 5. add coordinates and dates} We also get the GPS coordinates and the posting date from each listing page. About 97\% of listings got coordinates and dates. The crawl time of each listing is taken from the log file.
+
+\subsubsection{Crawling nhatot.com}
+
+\paragraph{Step 1. read JSON data} \texttt{nhatot.com} is built with Next.js and provides listing information as embedded JSON data. We read this JSON directly instead of parsing the visible HTML fields, which is easier and more stable.
+
+\paragraph{Step 2. go through pages} For each of the 30 districts, the crawler traverses successive pages by incrementing the page number until no listings remain.
+
+\paragraph{Step 3. filter old listings} We skip a listing if we already have it, or if it is not active (expired, sold or hidden). This is checked on both the list page and the detail page.
+
+\paragraph{Step 4. read details} For each listing, we save the ID, title, price, coordinates, posting time, seller, description and link. All other fields (property type, land area, width, length, legal papers, floors, \ldots) are copied with their original names.
+
+\subsubsection{Crawling reliability}
+
+To avoid sending too many requests, the crawlers wait between requests (about 1--2.5 seconds on Batdongsan, 0.8--1.2 seconds on Nha Tot). If a request fails, it is tried again up to 3 times. The crawlers also save checkpoints, so if the program stops, we can run it again and it will skip the listings it already has. We only crawled public pages and followed the \texttt{robots.txt} rules.
+
+The Batdongsan crawl took more than 12 hours and gave 15,219 listings. The Nha Tot crawl took about 2 hours and gave 1,562 listings. The 2020 dataset was downloaded as one CSV file with 82,496 rows.
+
+\subsection{Data cleaning and integration}
+\label{sec:data-cleaning}
+\begingroup\setlength{\emergencystretch}{2em}
+Our strategy is: clean each source separately, then merge, then shared cleaning,  The reason is that merging two sources only makes sense when the matching columns are semantically equivalent - meaning describe the same thing in the same unit and format. In our raw data this condition doesn’t satisfy, since each website encodes the same information in its own way. If we merged first, a single column would contain mixed formats, and we would need to infer the format of every row separately. This seemed unnecessary to us, because the format is already determined by the source of each row.
+
+We therefore chose to clean each source independently, map both onto a common schema, and only then combine them
+
+\subsubsection{Define unified data schema}
+\label{sec:data-schema}
+So we first defined a common schema, with the convention as :snake\_case English column names, one unit per column: VND, m\textsuperscript{2}, m, integer); then wrote a separate converter for each source to map it onto this schema. The output schema has 33 columns, grouped as:
+
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.068\linewidth-2.176pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.17\linewidth-5.44pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-3.36pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.31\linewidth-9.92pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.347\linewidth-11.104pt\relax}@{}}
+\caption[Feature groups in the unified data schema]{Feature groups in the unified data schema.}\label{tab:unified-schema} \\
+\toprule
+\textbf{No.} & \textbf{Feature group} & \textbf{\# Columns} & \textbf{Column names} & \textbf{Main purpose} \\
+\midrule\endfirsthead
+\toprule
+\textbf{No.} & \textbf{Feature group} & \textbf{\# Columns} & \textbf{Column names} & \textbf{Main purpose} \\
+\midrule\endhead
+1 & Identification \& Time & 4 & source, listing\_id, published\_date, crawled\_at & Data source, unique listing ID, publication and crawl timestamps \\
+\addlinespace[3pt]
+2 & Title \& Description & 3 & title, description, url & Property information and original listing reference \\
+\addlinespace[3pt]
+3 & Geographic Location & 5 & district, ward, address, latitude, longitude & Administrative location and GPS coordinates \\
+\addlinespace[3pt]
+4 & Property Type \& Price & 5 & property\_type, price\_vnd, price\_text, price\_src, price\_per\_m2 & Property classification and pricing (Target Variable: price\_vnd) \\
+\addlinespace[3pt]
+5 & Area \& Dimensions & 5 & area\_m2, floor\_area\_text, frontage\_m, frontage\_src, alley\_width\_m & Land area, floor area, frontage and alley width \\
+\addlinespace[3pt]
+6 & Room \& Floor Specifications & 6 & floors, floors\_src, bedrooms, bedrooms\_src, bathrooms, bathrooms\_src & Number of floors, bedrooms and bathrooms \\
+\addlinespace[3pt]
+7 & Property Characteristics \& Legal Status & 4 & direction, legal\_status, furniture, features & House orientation, ownership documents, furnishing and additional features \\
+\bottomrule
+\end{longtable}
+\endgroup
+\subsubsection{Clean Batdongsan source}
+Batdongsan is the larger source of the two but also the more dirty as we observe almost every important field is free text. Below lists the cleaning steps in the order when we cleaned to data
+
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-1.976pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.753\linewidth-6.024pt\relax}@{}}
+\caption[Cleaning Batdongsan listings]{Cleaning steps for Batdongsan listings.}\label{tab:clean-batdongsan} \\
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endhead
+Field selection & Dropped columns based on four criteria:\newline{} (a) almost no information: Tiện ích, Mức giá nước, Mức giá internet, Thời gian dự kiến vào ở (\textasciitilde{}100\% missing), Hướng ban công (89.6\%), Mức giá điện (85.2\%);\newline{} (b) they describe the listing or the poster, not the house: vip\_type, verified, agent\_name, phone\_display;\newline{} (c) constant: city\_code (always HN);\newline{} (d) redundant with another column: district\_slug, category\_slug, district\_id, ward\_id, street\_id.\newline{} agent\_name and phone\_display are also personal information that the task does not need. \\
+\addlinespace[3pt]
+Renaming and deduplication by ID & Renamed columns to the common schema (Khoảng giá $\rightarrow$ price\_text, Diện tích $\rightarrow$ area\_text…) and added source = 'batdongsan'. Columns that still need parsing get the suffix \_text to separate them from the numeric columns created later.\newline{} Dedup by listing\_id \\
+\addlinespace[3pt]
+Parsing price & parse\_price\_vnd separates the number from the unit (tỷ $\rightarrow$ $\times$10\textsuperscript{9}, triệu $\rightarrow$ $\times$10\textsuperscript{6}). Two points we look deeper:\newline{} Decimal separator. In Vietnamese convention, the comma is the decimal mark and the dot is the thousands separator: "18,5 tỷ" = 18.5 billion, "1.300 tỷ" = 1,300 billion. The parser follows this convention: remove the dots, then turn the comma into a dot. \newline{} Price per m\textsuperscript{2} is a unit price, not a total price. We leave these rows as NaN, and the same for "Thỏa thuận" (negotiable) \\
+\addlinespace[3pt]
+Parsing area, measurements, rooms, floors & Area ("46 m\textsuperscript{2}"), frontage ("2,3 m"), access road ("50 m"): we use a regex to takes the number in front of the unit and apply the same decimal-comma handling as for price.\newline{} Bedrooms, bathrooms, floors ("3 phòng", "7 tầng"): take the first integer in the string \\
+\addlinespace[3pt]
+Dates & published\_date in DD/MM/YYYY format is converted to ISO 8601 (YYYY-MM-DD),  crawled\_at is converted to datetime. \\
+\addlinespace[3pt]
+Merging synonymous values & We setup a set of keyword rules mapping to a standard set of values:\newline{}  direction: "Tây - Nam" $\rightarrow$ "Tây Nam" (drop the hyphen, 8 directions);\newline{}  legal\_status: contains sổ đỏ/sổ hồng/có sổ $\rightarrow$ Has title; chờ sổ/chưa có sổ $\rightarrow$ Waiting for title; viết tay/vi bằng/công chứng $\rightarrow$ Handwritten papers; otherwise $\rightarrow$ Other;\newline{}  furniture: cao cấp/full/đầy đủ $\rightarrow$ Fully furnished; cơ bản $\rightarrow$ Basic finish; không/thô $\rightarrow$ Bare shell; otherwise $\rightarrow$ Basic finish;\newline{}  property\_type: "Nhà mặt phố" $\rightarrow$ "Nhà mặt phố, mặt tiền" \\
+\addlinespace[3pt]
+Filling missing values from the description & For each row with at least one missing field, we concatenate description + title and run regex patterns ((\textbackslash{}d+)\textbackslash{}s*phòng ngủ (bedrooms), (\textbackslash{}d+)\textbackslash{}s*(phòng tắm\textbar{}wc\textbar{}toilet\textbar{}nhà vệ sinh) (bathrooms), (\textbackslash{}d+)\textbackslash{}s*tầng (floors), mặt tiền[:\textbackslash{}s]*(number)\textbackslash{}s*m (frontage), diện tích[:\textbackslash{}s]*(number)\textbackslash{}s*m\textsuperscript{2} (area), giá[:\textbackslash{}s]*(number)\textbackslash{}s*tỷ (price))\newline{} The regex only writes into cells that are NaN, never overwrites an original value, and sets *\_src = 'text' for every filled value \\
+\bottomrule
+\end{longtable}
+\endgroup
+\subsubsection{Clean Nhatot source}
+Nhatot is much smaller - 1,562 rows. When we crawled, we see that its data comes from a structured JSON API, so most fields are already numbers or belong to a fixed set of values. The work we did is mostly mapping to match BDS rather than parsing. Below lists the cleaning steps in the order when we cleaned to data
+
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-1.976pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.753\linewidth-6.024pt\relax}@{}}
+\caption[Cleaning Nhatot listings]{Cleaning steps for Nhatot listings.}\label{tab:clean-nhatot} \\
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endhead
+Field selection & Dropped: Mã căn (99.1\% missing), Tên phân khu/lô (98.3\%), Hình ảnh (image URLs, not a feature), Người đăng (poster, personal information), Tỉnh, thành phố (constant: Hanoi), Giá/m\textsuperscript{2} (can be recomputed from price and area).\textless{}br\textgreater{}\newline{} We kept Diện tích sử dụng (usable area, 70.6\% missing) and Đặc điểm (features, 76.4\% missing) as strings (floor\_area\_text, features), because they may help in feature engineering, "Hẻm xe hơi" (car-accessible alley) in features. \\
+\addlinespace[3pt]
+Renaming and dedup by ID & Renamed columns to the common schema (Mã tin $\rightarrow$ listing\_id, Quận, Huyện $\rightarrow$ district, Phường, thị xã, thị trấn $\rightarrow$ ward, Chiều ngang $\rightarrow$ frontage\_text…) and added source = 'nhatot'. Deduplication by listing\_id. \\
+\addlinespace[3pt]
+Price & NT already provides Giá số (VNĐ) as an integer, we use it directly as price\_vnd with no parsing. The original string Giá we still kept in price\_text for comparison. \\
+\addlinespace[3pt]
+Parsing area, rooms, frontage, floors & Land area ("30 m\textsuperscript{2}") and width ("4,2 m"): we reuse the same parsing functions as for BDS\newline{} Rooms: NT has upper-capped values like "nhiều hơn 10 phòng" ("more than 10 rooms") and "Nhiều hơn 6 phòng" ("more than 6 rooms"). parse\_rooms\_nt takes the lower bound (10 or 6). This we can see as censored data: the true value is greater than or equal to that number, so the number is only a conservative estimate\newline{} Floors: already a float (7.0), we only cast to numeric \\
+\addlinespace[3pt]
+Dates & Thời gian đăng (posted) and Thời gian cào (crawled) we set in YYYY-MM-DD HH:MM:SS format \\
+\addlinespace[3pt]
+Orientation and legal status & Orientation: NT already writes "Tây Nam" (no hyphen), which is the standard form, so we only filter: any value outside the 8 valid directions becomes NaN\newline{} Legal status: NT has 5 fixed categories, mapped directly: "Đã có sổ" (has title) and "Đang chờ sổ" (waiting) stay as they are; "Sổ chung / công chứng vi bằng" (shared title / notarized paper) $\rightarrow$ Handwritten papers; "Không có sổ" (no title) $\rightarrow$ Other \\
+\addlinespace[3pt]
+Flagging outliers & We use the same thresholds as BDS, so both sources are judged by the same standard \\
+\addlinespace[3pt]
+Filling missing values from the description & We apply same idea as for BDS, running regexes on Mô tả chi tiết + Tiêu đề (description + title), with extra pattern chiều ngang ... m (width) for frontage. Price is not extracted since we see NT already has full prices. \\
+\bottomrule
+\end{longtable}
+\endgroup
+\subsubsection{Clean 2020 source}
+The 2020 set is an already existing dataset with 82,496 listings $\times$ 12 columns of private houses and townhouses in Hanoi. Most listings were posted in June–August 2020 (99.6\%) : \url{https://github.com/ThinhLam-git/OLAP/blob/main/VN_housing_dataset.csv}
+
+We chose to integrate this dataset to our data for the following reasons: the 2026 dataset is quite small, and more importantly, it was crawled in a short period so the time attribute might not be of good use. We think the time attribute from the 2020 dataset might help
+
+We could not use the 2020 dataset directly for the following reasons: first, every column is a string, and numbers are glued to their units: “46 m\textsuperscript{2}”, “5 phòng” …. Second, only the unit price (Giá/m2) is given, not the total price, although the total price is the variable we want to predict. The unit price also comes in 3 different units and uses the Vietnamese decimal comma. Third, column names and labels differ from the 2026 set.. Fourth, no coordinates, number of bathrooms, alley width, house direction or furniture. Fifth,as we take a glance at the data,  there exist some impossible values and duplicates: a 73-floor house, an area of 111,411 m\textsuperscript{2}, and 815 rows that are exact copies of each other
+
+Therefore, we did not use the dataset blindly and provide several cleaning steps
+
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-1.976pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.753\linewidth-6.024pt\relax}@{}}
+\caption[Cleaning the Hanoi Housing Dataset (2020)]{Cleaning steps for the Hanoi Housing Dataset (2020).}\label{tab:clean-2020} \\
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endhead
+Extract numbers from strings & Uses a regex to take the first number in a cell, e.g. “46 m\textsuperscript{2}” $\rightarrow$ 46, “5 phòng” $\rightarrow$ 5 \\
+\addlinespace[3pt]
+Normalise the unit price\newline{} (Giá/m2 $\rightarrow$ price\_per\_m2) & Handle the decimal comma by removing the thousands dots and turn the comma into a dot (“86,96” $\rightarrow$ 86.96).\newline{} Multiply by the unit: triệu/m\textsuperscript{2} (million/m\textsuperscript{2}) $\times$ 10\textsuperscript{6} (81,626 listings), tỷ/m\textsuperscript{2} (billion/m\textsuperscript{2}) $\times$ 10\textsuperscript{9} (118 listings).\newline{} 740 listings written in “đ/m\textsuperscript{2}” (VND/m\textsuperscript{2}) are left empty (NaN): “94.594 đ/m\textsuperscript{2}” (about 94 thousand VND/m\textsuperscript{2}) is impossible, so we treat it as a wrong unit. 12 listings had no price from the start. \\
+\addlinespace[3pt]
+Compute the total price\newline{} (price\_vnd) & price\_vnd = price\_per\_m2 $\times$ area\_m2. For example 86.96 million/m\textsuperscript{2} $\times$ 46 m\textsuperscript{2} $\approx$ 4.0 billion VND. We later note that his is a derived price computed from a rounded unit price, not the original price \\
+\addlinespace[3pt]
+Area and frontage & Diện tích (area) $\rightarrow$ area\_m2 ; only 1 listing is empty. Rộng (width) $\rightarrow$ frontage\_m. The column “Dài” (length) is dropped because the 2026 set has no matching column \\
+\addlinespace[3pt]
+Floors and bedrooms & Remove the suffix “phòng” (rooms). The value “Nhiều hơn 10” (more than 10) only tells us the number is above 10, not the exact value, so we set it to NaN instead of guessing a number \\
+\addlinespace[3pt]
+Posting date & Parse it as month/day/year, then write it in ISO format like the 2026 set: “8/5/2020” $\rightarrow$ 2020-08-05. \\
+\addlinespace[3pt]
+Rename the administrative columns & Quận $\rightarrow$ district. The column “Huyện” $\rightarrow$ ward. \\
+\addlinespace[3pt]
+Normalise category labels & Property type (TYPE\_MAP): “Nhà ngõ, hẻm” $\rightarrow$ “Nhà ngõ hẻm” (62,537), “Nhà mặt phố, mặt tiền” $\rightarrow$ “Nhà mặt phố” (17,095), “Nhà phố liền kề” $\rightarrow$ “Nhà liền kề” (1,881), “Nhà biệt thự” $\rightarrow$ “Biệt thự” (952).\newline{} Legal status (LEGAL\_MAP): “Giấy tờ khác” $\rightarrow$ “Khác” (other); the 28,886 empty listings (35\%) are kept as NaN. \\
+\addlinespace[3pt]
+Align with the 2026 schema & Add the columns that 2026 has but 2020 does not (coordinates, alley width, bathrooms, direction, furniture, features) as NaN; we do not fill them at this step. Reorder the columns as in the 2026 set and add source = "bds2020" and period = "2020". \\
+\addlinespace[3pt]
+Extract the street name from the address & We splits the address by commas and removes house numbers, lanes (ngõ, ngách), junk after “\textbar{}\textbar{}” (“Đường Nam Dư\textbar{}\textbar{}990” $\rightarrow$ “Nam Dư”) and fixes a few spelling mistakes (“Kimgiang” $\rightarrow$ “Kim Giang”) \\
+\bottomrule
+\end{longtable}
+\endgroup
+\subsubsection{Merge and clean merged data sources}
+After Sections 3.3.2–3.3.4, the two 2026 sources (Batdongsan and Nhatot) were already combined into one file, merged\_2026\_cleaned.csv (16,131 listings), and the 2020 set was converted to the same column names and units.
+
+The 2020 and 2026 listings are different houses posted at different times (6 years apart), so we do not try to match records between the two years. Instead, we stack the two sets vertically and add a column period to tell them apart. We do this in the following order:
+
+\Needspace{12\baselineskip}
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-1.976pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.753\linewidth-6.024pt\relax}@{}}
+\caption[Merging the 2026 and 2020 datasets]{Steps to merge the 2026 and 2020 data.}\label{tab:merge-periods} \\
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endhead
+Drop 2026-only metadata & Remove 13 columns that only exist in the 2026 file and are not used for analysis: listing\_id, crawled\_at, title, description, url, price\_text, price\_src, floor\_area\_text, frontage\_src, floors\_src, bedrooms\_src, bathrooms\_src, is\_outlier. 20 columns remain. \\
+\addlinespace[3pt]
+Convert the 2020 set & Run prepare\_2020() (Section 3.3.4) so that the 2020 set has exactly the same 20 columns, in the same order. \\
+\addlinespace[3pt]
+Stack the two years & Add period = "2026" or "2020", then pd.concat(..., ignore\_index=True): 16,131 + 82,496 = 98,627 rows. \\
+\addlinespace[3pt]
+Use one naming system for places & Batdongsan 2026 addresses contain both the old and the new administrative names, e.g. “…, Quận Hai Bà Trưng, Hà Nội(Phường Hai Bà Trưng, Hà Nội mới)”. We cut the new name in the last brackets, so both years use the old district/ward names. For matching, names are also turned into keys without accents and in lower case, so “Thụy-Khuê” and “Thuỵ Khuê” are the same. \\
+\addlinespace[3pt]
+Extract street and ward for both years & The street and ward are taken from the address of every listing. This mostly helps Batdongsan 2026, which has no ward column: 2026 listings without a ward drop from 14,711 to 138. Share of listings with a street name: 99.2\% (2020) and 90.9\% (2026). \\
+\addlinespace[3pt]
+Fill missing coordinates & All 2020 listings and 383 listings from 2026 have no coordinates. They get approximate coordinates as explained in Section 3.4.1. \\
+\bottomrule
+\end{longtable}
+\endgroup
+The output is data/cleaned/merged\_all.csv with 98,627 rows $\times$ 22 columns (20 shared columns + street + period). Table~\ref{tab:period-fields} shows which features each period has. A tick means the feature comes from the original source; a circle means the source does not have it, but we derived or estimated it; a cross means the column exists only as empty values (NaN).
+
+\Needspace{31\baselineskip}
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.35\linewidth-5.6pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.26\linewidth-4.16pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-6.24pt\relax}@{}}
+\caption[Feature availability by period]{Features available in each period (\ding{51} in the source, $\circ$ derived or estimated by us, \ding{55} not available).}\label{tab:period-fields} \\
+\toprule
+\textbf{Field} & \textbf{2020 (bds2020)} & \textbf{2026 (Batdongsan + Nhatot)} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Field} & \textbf{2020 (bds2020)} & \textbf{2026 (Batdongsan + Nhatot)} \\
+\midrule\endhead
+Period & 2020 & 2026 \\
+\addlinespace[3pt]
+published\_date & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+district & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+ward & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+street & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+property\_type & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+price\_vnd & $\circ$ & \ding{51} \\
+\addlinespace[3pt]
+price\_per\_m2 & \ding{51} & $\circ$ \\
+\addlinespace[3pt]
+area\_m2 & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+frontage\_m & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+floors & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+bedrooms & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+legal\_status & \ding{51} & \ding{51} \\
+\addlinespace[3pt]
+latitude, longitude & $\circ$ & \ding{51} \\
+\addlinespace[3pt]
+bathrooms & \ding{55} & \ding{51} \\
+\addlinespace[3pt]
+alley\_width\_m & \ding{55} & \ding{51} \\
+\addlinespace[3pt]
+direction & \ding{55} & \ding{51} \\
+\addlinespace[3pt]
+furniture & \ding{55} & \ding{51} \\
+\bottomrule
+\end{longtable}
+\endgroup
+Only in 2026: bathrooms, alley\_width\_m, direction, furniture. They are empty for all 2020 listings, and we do not fill them at this step.
+
+Derived in 2020: price\_vnd = unit price $\times$ area (Section 3.3.4) and latitude, longitude (Section 3.4.1). In 2026, price\_per\_m2 is computed from price and area.
+
+\subsubsection*{Cleaning the merged data}
+We follow these rules: (1) the same thresholds are used for 2020 and 2026, so the two years stay comparable; (2) if only one field is wrong, we set that field to NaN and keep the row; if the error makes the row useless for price prediction, we drop the row
+
+\Needspace{14\baselineskip}
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-1.976pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.753\linewidth-6.024pt\relax}@{}}
+\caption[Cleaning the merged data]{Cleaning steps for the merged data (filter\_errors.py).}\label{tab:clean-merged} \\
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endhead
+Set to NaN the wrong values & \textbullet{}  Coordinates outside the Hanoi box (lat 20.50–21.45, lon 105.25–106.05)\newline{} \textbullet{}  Floors \textgreater{} 30\newline{} \textbullet{}  Bedrooms \textgreater{} 50;; bathrooms \textgreater{} 50\newline{} \textbullet{}  Frontage \textgreater{} 50 m;; alley width \textgreater{} 40 m\newline{} \textbullet{}  Cross-check between two fields: bathrooms \textgreater{} 2 $\times$ bedrooms + 2 (e.g. 1 bedroom and 20 bathrooms), so the bathroom value is wrong \\
+\addlinespace[3pt]
+Drop unsatisfied listings & \textbullet{}  Missing price (the target attribute)\newline{} \textbullet{}  Missing area\newline{} \textbullet{}  Price below 1 billion VND (rentals, wrong units or rural land)\newline{} \textbullet{}  Area outside 10–1,000 m\textsuperscript{2} (above 1,000 m\textsuperscript{2} is land or a project, not a house)\newline{} \textbullet{}  Unit price, recomputed as price / area, outside 10 million–2.5 billion VND/m\textsuperscript{2} (the most expensive street-front houses in Hoàn Kiếm are about 1–2 billion VND/m\textsuperscript{2}) \\
+\addlinespace[3pt]
+Drop near-duplicates & The same house is often posted many times, or on both websites. Two listings are treated as the same house if they match on (period, district, ward, area, price, floors, bedrooms). Because period is in the key, we never remove duplicates across years. We keep the Batdongsan version first (it has more fields), then the earliest posted one. Removed: 12,820 / 297 listings, including the 815 exact copies in the 2020 raw file and 76 groups that appear on both Batdongsan and Nhatot. \\
+\addlinespace[3pt]
+Group districts & \textbullet{}  Listings without a district get district = "Không rõ" (unknown).\newline{} \textbullet{}  region: “Nội thành” (urban) for the 12 urban districts, otherwise “Ngoại thành” (suburban).\newline{} \textbullet{}  district\_group: districts with fewer than 100 listings in the year with fewer listings are grouped into “Ngoại thành khác” (other suburbs), so that every group has enough samples in both years. This gives 16 groups; 236 / 697 listings fall into the grouped category. \\
+\addlinespace[3pt]
+Add columns for EDA & year, price\_billion (billion VND), ppm2\_million (million VND/m\textsuperscript{2}), log\_price, log\_ppm2, log\_area (log10), and dist\_center\_km, the straight-line distance to Hoàn Kiếm Lake (21.0287, 105.8524). Text and metadata columns are not kept. \\
+\bottomrule
+\end{longtable}
+\endgroup
+After this step, data/processed/eda\_ready.csv has 82,989 listings $\times$ 30 columns (84.1\% of the merged data): 68,165 from 2020 (82.6\% kept) and 14,824 from 2026 (91.9\% kept; 13,495 Batdongsan and 1,329 Nhatot).
+
+\subsection{Data enrichment}
+\label{sec:data-enrichment}
+In this section we add information that the raw data does not have. First, we give approximate coordinates to the 2020 listings, which have none. Then, using the coordinates of both years, we compute spatial features that describe where a house is compared with the city centre, transport and services.
+
+\subsubsection{Approximate coordinates for the 2020 listings}
+The 2020 listings only have a text address, e.g. “Đường Hoàng Quốc Việt, Phường Nghĩa Đô, Quận Cầu Giấy, Hà Nội”. Our idea is to use the 2026 listings as a reference map: the Batdongsan 2026 listings have real GPS coordinates and use the same old administrative names as the 2020 data. Our reference set has 15,743 listings from 2026 with coordinates inside Hanoi. We fill the coordinates in two ways:
+
+\subsubsection*{Method 1: look-up table from the 2026 listings}
+For each key, we take the median latitude and longitude of the 2026 listings with that key. We use the median, not the mean, so that a few 2026 listings with wrong coordinates do not move the point. Each 2020 listing is looked up from the most detailed level to the least detailed level and stops at the first match:
+
+\Needspace{17\baselineskip}
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.09\linewidth-2.88pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.255\linewidth-8.16pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.335\linewidth-10.72pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-5.12pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.16\linewidth-5.12pt\relax}@{}}
+\caption[Coordinate lookup results by matching level]{Results of Method 1.}\label{tab:coordinate-lookup} \\
+\toprule
+\textbf{Level} & \textbf{Key} & \textbf{Meaning of the coordinate} & \textbf{2020 listings} & \textbf{2026 listings} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Level} & \textbf{Key} & \textbf{Meaning of the coordinate} & \textbf{2020 listings} & \textbf{2026 listings} \\
+\midrule\endhead
+1 & (street, ward, district) & Part of the street inside the ward & 66,085 & 337 \\
+\addlinespace[3pt]
+2 & (street, district) & The street inside the district & 8,641 & 1366 \\
+\addlinespace[3pt]
+3 & (ward, district) & Centre of the ward (not street level) & 7,443 & 33 \\
+\addlinespace[3pt]
+ & Matched &  & 82,169 (99.6\%) & 383 (100\%) \\
+\addlinespace[3pt]
+ & Not matched $\rightarrow$ Method 2 &  & 327 & 0 \\
+\bottomrule
+\end{longtable}
+\endgroup
+To check the error of Method 1, we hid the coordinates of a random 20\% of the 2026 listings, built the table from the other 80\%, filled the hidden ones again and measured the distance to their true location. The median error is 35 m at level 1 (81\% of the cases), 0.32 km at level 2 and 0.27 km at level 3; 90\% of the errors at level 3 are below about 1 km. Many houses on the same street receive the same point, so these are street-level estimates, not the exact house location.
+
+\subsubsection*{Method 2: Nominatim for streets with no 2026 listing}
+Of the 327 listings left, 35 have no street name; the other 292 belong to 97 (street, district) pairs, mostly in Hà Đông. For each pair we call the OpenStreetMap Nominatim API with “Đường \{street\}, Hà Nội” and “Phố \{street\}, Hà Nội”. To avoid wrong matches, a result is only accepted if:
+
+$\cdot$        it is a road and its name matches the street name exactly (after removing accents);
+
+$\cdot$        it is inside Hanoi and not more than 3 km from the nearest 2026 listing in the same district (and inside that district’s usual area);
+
+$\cdot$        for districts with fewer than 5 reference listings (e.g. Sơn Tây), the address returned by the API must contain the district name.
+
+We follow the Nominatim usage policy: one request at a time with a 1.1-second pause, and all answers are cached in data/cache/geocode\_streets\_nominatim.json. Method 2 fills 183 more listings. 144 listings (0.17\%) still have no coordinates; we leave them empty instead of guessing. After filtering (Section 3.3.5), 103 of them remain in the 2020 data and 5 listings remain in the 2026 data. When building the model data, these are filled with the median coordinates of their district (learnt on the training set) and marked with a flag geo\_missing.
+
+\subsubsection{Spatial features}
+Spatial features are variables computed from the coordinates of a house. The base model already knows the district, latitude and longitude, but we think spatial features will give information that is easier to understand, such as “how far is the nearest big hospital” or “how many bus stops are within 1 km”. Because both years now have coordinates, the features are computed in the same way for 2020 and 2026. There are two kinds:
+
+$\cdot$        Distance (km): the straight-line (Haversine) distance from the house to the nearest reference point.
+
+$\cdot$        Density: the number of points of interest (POI) from OpenStreetMap within 1 km of the house.
+
+We computes 17 candidate features. For the model we keep the 8 features below, which together cover the centres, transport, nature and daily services:
+
+\Needspace{21\baselineskip}
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.275\linewidth-4.4pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.335\linewidth-5.36pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.39\linewidth-6.24pt\relax}@{}}
+\caption[Eight spatial features used in the model]{The 8 spatial features used in the model.}\label{tab:model-spatial} \\
+\toprule
+\textbf{Feature} & \textbf{Meaning} & \textbf{Reference points} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{Meaning} & \textbf{Reference points} \\
+\midrule\endhead
+dist\_center\_km & Distance to the old city centre & Hoàn Kiếm Lake (21.0287, 105.8524) \\
+\addlinespace[3pt]
+dist\_cbd\_west\_km & Distance to the new western business centre & Keangnam Landmark 72 in Mỹ Đình (21.0170, 105.7838) \\
+\addlinespace[3pt]
+dist\_bus\_station\_km & Distance to the nearest intercity bus station & 5 stations: Mỹ Đình, Giáp Bát, Gia Lâm, Nước Ngầm, Yên Nghĩa \\
+\addlinespace[3pt]
+dist\_lake\_km & Distance to the shore of the nearest large lake & 2,951 shore points of 20 lakes (Hồ Tây, Hoàn Kiếm, Trúc Bạch, Linh Đàm, Yên Sở…) \\
+\addlinespace[3pt]
+dist\_hospital\_km & Distance to the nearest major hospital & 28 major hospitals (Bạch Mai, Việt Đức, 108, Nhi Trung ương, Xanh Pôn…) \\
+\addlinespace[3pt]
+n\_school\_1km & Number of schools within 1 km & 2,864 schools, kindergartens and colleges \\
+\addlinespace[3pt]
+n\_market\_1km & Number of markets, supermarkets and malls within 1 km & 675 points \\
+\addlinespace[3pt]
+n\_bus\_stop\_1km & Number of bus stops within 1 km & 5,187 bus stops \\
+\bottomrule
+\end{longtable}
+\endgroup
+The other 9 candidates are distances to metro stations, Ring Road 2, Ring Road 3 and universities, two flags for being inside Ring Road 2 or 3, and the number of clinics, restaurants/cafés and banks within 1 km. They are computed but not used in the model.
+
+\Needspace{22\baselineskip}
+\subsubsection*{How the spatial features are created}
+\begingroup\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.2}
+\setlength{\extrarowheight}{2pt}\setlength{\emergencystretch}{1em}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-1.976pt\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.753\linewidth-6.024pt\relax}@{}}
+\caption[Steps to create the spatial features]{Steps to create the spatial features.}\label{tab:create-spatial} \\
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Step} & \textbf{Description} \\
+\midrule\endhead
+1. Download OpenStreetMap data & We write a script to sends 3 queries to the Overpass API for the Hanoi box and saves them as JSON files: 14,790 POIs (schools, hospitals, markets, bus stops, bus stations, metro stations, …), 26 lake shapes and 213 ring road segments. This is done only once; the files are reused afterwards. \\
+\addlinespace[3pt]
+2. Build the reference points & Filter the POIs into groups, e.g. bus stations and major hospitals are chosen by name and must be in the urban core. Lake shores are turned into points. A few points are entered by hand: Keangnam Landmark 72, and parts of Ring Roads 2 and 3 that are missing in OSM. \\
+\addlinespace[3pt]
+3. Compute the features & For each listing: the distance to the nearest reference point uses a BallTree with the Haversine metric (k = 1, Earth radius 6,371 km); the POI counts use query\_radius with r = 1 km. We chose 1 km because the 2020 coordinates can be off by up to about 1 km. \\
+\addlinespace[3pt]
+4. Add them to the model data & We first fill the missing coordinates (Section 3.4.1), then calls the add spatial features function and keeps the 8 selected columns. Base set: 33 features; spatial set: 33 + 8 = 41 features (Section 5.1). \\
+\bottomrule
+\end{longtable}
+\endgroup
+For example, a house with dist\_hospital\_km = 1.12 and n\_bus\_stop\_1km = 32 has a major hospital about 1.1 km away in a straight line and 32 bus stops within 1 km.
+
+Two points must be kept in mind: the OpenStreetMap data is from 2026, so the 2020 listings are measured against the 2026 city (for example, the Nhổn–Cầu Giấy metro line opened in 2024); and the 2020 coordinates are estimates, so their spatial features are less precise than for 2026.
+
+\endgroup
+
+\section{Exploratory data analysis}
+\label{sec:eda}
+
+\subsection{Dataset overview}
+
+The EDA dataset contains 82,989 listings and 30 columns after integration and filtering. Of these, 68,165 listings (82.1\%) belong to the 2020 sample and 14,824 (17.9\%) to 2026. The 2020 listings come from the Hanoi Housing Dataset (2020). The 2026 sample combines 13,495 Batdongsan listings and 1,329 Nha Tot listings. Publication dates are concentrated in June--August 2020 and October--November 2026, although a small number fall outside these windows.
+
+\begin{table}[htbp]
+\centering
+\caption[Composition of the EDA samples]{Composition of the EDA samples. Percentages use all listings in each period.}
+\label{tab:eda-composition}
+\small
+\begin{tabular}{lrr}
+\toprule
+ & 2020 & 2026 \\
+\midrule
+Total listings & 68,165 & 14,824 \\
+Hanoi Housing Dataset (2020) & 68,165 & 0 \\
+Batdongsan listings & 0 & 13,495 \\
+Nha Tot listings & 0 & 1,329 \\
+Alley houses & 50,566 (74.18\%) & 10,834 (73.08\%) \\
+Street-front houses & 15,080 (22.12\%) & 3,880 (26.17\%) \\
+Villas & 844 (1.24\%) & 64 (0.43\%) \\
+Terraced houses & 1,648 (2.42\%) & 46 (0.31\%) \\
+Unspecified property type & 27 (0.04\%) & 0 \\
+Missing coordinate pairs & 103 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The variables cover price, property size and structure, location, property type, and listing metadata. Sixteen district groups are used after pooling sparsely represented districts into an outer-area category. The 2020 sample is concentrated in Dong Da, Thanh Xuan, Hoang Mai, Hai Ba Trung, and Ha Dong; Cau Giay, Dong Da, and Long Bien are particularly prominent in 2026.
+
+Missingness differs substantially by period. Floors and frontage are missing for approximately 54\% and 56\% of 2020 listings, versus 6\% and 34\% in 2026. Bathrooms, furniture, direction, and alley width are entirely unavailable in the older sample; direction is also missing for 85.4\% of 2026 listings. Within 2026, alley width is missing for 65.5\% of street-front houses and 54.3\% of alley houses.
+
+
+For the distributional analysis, variables are organized by meaning and measurement type. Total price, unit price, area, frontage, and alley width are continuous measurements. Section~\ref{sec:spatial-analysis} covers spatial features separately. Floors, bedrooms, and bathrooms are discrete counts. District, property type, direction, legal status, furniture, source, and period are categorical variables. This organization determines the appropriate summaries: quantiles and histograms for numerical variables, and counts or proportions for categories.
+
+\subsection{Univariate analysis}
+
+\subsubsection{Continuous numerical variables}
+
+This group contains five measurements: total price, unit price, area, frontage, and reported alley width. Every variable is examined using the same sequence: numerical summaries, distribution plots, and interpretation of asymmetry and unusual observations. Missing values are excluded separately for each measurement, so usable sample sizes differ.
+
+\paragraph{Numerical summaries.}
+Table~\ref{tab:eda-distributions} reports the mean, median, Q1--Q3 interval, and sample skewness for all five variables in each period. The interval Q1--Q3 contains the middle 50\% of observations; skewness indicates the direction and degree of asymmetry.
+
+\begin{table}[H]
+\centering
+\caption[Distribution summaries for all continuous variables]{Available-case summaries for all five continuous variables.}
+\label{tab:eda-distributions}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Variable & $n$ & Mean & Median & Q1--Q3 & Skew \\
+\midrule
+\multicolumn{6}{l}{\textbf{2020}} \\
+Price (billion VND) & 68,165 & 5.36 & 3.65 & 2.80--5.40 & 13.66 \\
+Unit price (million VND/m\textsuperscript{2}) & 68,165 & 105.75 & 90.32 & 73.24--112.82 & 7.22 \\
+Area (m\textsuperscript{2}) & 68,165 & 47.94 & 41.00 & 35.00--52.00 & 7.99 \\
+Frontage (m) & 30,143 & 5.35 & 4.00 & 4.00--5.00 & 5.60 \\
+Alley width (m) & 0 & -- & -- & -- & -- \\
+\midrule
+\multicolumn{6}{l}{\textbf{2026}} \\
+Price (billion VND) & 14,824 & 32.79 & 15.50 & 8.70--29.00 & 7.89 \\
+Unit price (million VND/m\textsuperscript{2}) & 14,824 & 339.69 & 281.18 & 198.18--410.15 & 2.57 \\
+Area (m\textsuperscript{2}) & 14,824 & 77.37 & 55.00 & 41.00--85.00 & 5.03 \\
+Frontage (m) & 9,742 & 5.95 & 5.00 & 4.00--6.20 & 4.45 \\
+Alley width (m) & 6,284 & 8.30 & 5.00 & 3.00--10.00 & 2.06 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All available skewness values are positive. Right tails are therefore present across the entire continuous-variable group, rather than only in price and area. Mean values also exceed medians for every available measurement. Total price has the largest skewness in both periods (13.66 and 7.89), while unit price, area, and frontage also show pronounced asymmetry. Alley width in 2026 has skewness 2.06. The magnitude of skewness should be interpreted together with the plots because extreme observations can strongly influence this statistic.
+
+The table also distinguishes typical values from dispersion. Median frontage is 4 m in 2020 and 5 m in 2026, and reported alley width in 2026 has a median of 5 m with Q1--Q3 of 3--10 m.
+
+\paragraph{Distribution plots.}
+Figure~\ref{fig:eda-continuous-histograms} applies the same histogram format to all five measurements.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Image/eda/continuous_histograms.png}
+\caption[Histograms of all continuous variables]{Histograms of all five continuous variables on their original measurement scales. Alley width is unavailable in 2020.}
+\label{fig:eda-continuous-histograms}
+\end{figure}
+
+Figure~\ref{fig:eda-continuous-boxplots} complements the histograms with boxplots using all observed values. Quartiles and the 1.5$\times$IQR fences are computed on the original measurements; the vertical axes are logarithmic to keep long tails visible.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Image/eda/continuous_boxplots.png}
+\caption[Boxplots of all continuous variables]{Boxplots of all five continuous variables using their full observed ranges. Vertical axes are logarithmic; boxes and whiskers are calculated on original-scale values. Points beyond the original-scale 1.5$\times$IQR fences are displayed separately.}
+\label{fig:eda-continuous-boxplots}
+\end{figure}
+
+Extreme prices warrant particular attention because price is the prediction target. In 2026, 152 listings exceed 300 billion VND, including 145 labelled street-front houses; the maximum is 1,550 billion. A high value alone establishes neither a data error nor a verified luxury property.
+
+\paragraph{Transformations.}
+Total price is log-transformed to compress its long upper tail and define a prediction target on a proportional scale. Unit price is log-transformed for exploratory regressions that express differences between periods or locations as ratios, while log-area supports log--log analysis of how price varies proportionally with property size.Figure~\ref{fig:eda-price} compares the distributions before and after transformation without implying that they become normal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{Image/eda/before_after_log.png}
+\caption[Price, unit price, and area before and after log transformation]{Distributions of total price, unit price, and area before and after log\textsubscript{10} transformation. Log-price and log-unit-price use VND and VND/m\textsuperscript{2}, respectively.}
+\label{fig:eda-price}
+\end{figure}
+
+\subsubsection{Discrete numerical variables}
+
+Floors, bedrooms, and bathrooms are count variables. Their distributions are summarized using medians, quartiles, modes, and relative-frequency bar charts. These summaries show common counts and the prevalence of larger values without treating the counts as continuous measurements.
+
+\begin{table}[htbp]
+\centering
+\caption[Distribution of floor and room counts]{Available-case distributions of discrete property counts. Brackets show Q1--Q3; bathroom data are unavailable for 2020.}
+\label{tab:eda-univariate-count-summary}
+\small
+\begin{tabular}{lrr}
+\toprule
+Variable & 2020: median [Q1--Q3] & 2026: median [Q1--Q3] \\
+\midrule
+Floors & 5 [4--5] & 5 [4--6] \\
+Bedrooms & 4 [3--4] & 4 [3--6] \\
+Bathrooms & -- & 4 [4--6] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Floors have a median and mode of five in both samples, but the 2026 distribution is more dispersed. Among listings reporting floors, four-floor properties account for approximately 33.6\% in 2020 and 16.6\% in 2026; six- and seven-floor properties are more common in the newer sample. Bedrooms have the same median of four, while their middle 50\% spans three to four in 2020 and three to six in 2026. Bathrooms in 2026 have a median of four.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Image/eda/15_bar_discrete.png}
+\caption[Frequencies of floor and room counts]{Relative frequencies of reported floor, bedroom, and bathroom counts. Values of 12 or more are grouped for display; bathroom data are unavailable for 2020.}
+\label{fig:eda-univariate-counts}
+\end{figure}
+
+The observed distributions also reflect cleaning conventions. In particular, the older sample's bedroom counts do not exceed ten because textual values meaning more than ten rooms were converted to missing. The displayed upper limit therefore cannot be interpreted as a physical limit on houses in that period.
+
+\subsubsection{Categorical variables}
+
+For categorical variables, the relevant distributions are proportions rather than numerical averages. Table~\ref{tab:eda-composition} shows that alley houses dominate both samples, followed by street-front houses, while villas and terraced houses are small groups. District frequencies are uneven and differ between periods. These imbalances identify groups for which later price comparisons may be less precise.
+
+Reported legal status is concentrated in the title-certificate category (98.8\% and 99.1\% of nonmissing records). Among the 9,297 listings reporting furniture in 2026, 7,225 are labelled fully furnished, compared with 1,749 with basic finishing, 194 with bare handover, and 129 with premium furniture. Direction is reported for only 2,166 listings in 2026; southeast is the most frequent reported direction (621 records). Such distributions reveal limited coverage or small comparison groups. They do not establish whether legal status, furniture, or direction has an effect on price.
+
+\subsection{Bivariate analysis of features and prices}
+
+In this part, we examine how each variable are associated with total price. Numerical variables are examined using scatterplots, rank correlations, and trends; categorical variables are examined through group distributions and medians. Relationships are examined within periods where possible.
+
+\subsubsection{Relationship between numerical variables and prices}
+
+We first ask whether larger numerical values tend to accompany higher or lower total prices. Because total price = area x unit price, larger areas are expected to accompany higher total prices when unit price is comparable. The scatterplots in Figure~\ref{fig:eda-area-price} demonstrate this relationship.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Image/eda/21_scatter_area_price.png}
+\caption{Area and total price by period and property type.}
+\label{fig:eda-area-price}
+\end{figure}
+
+
+\begin{table}[htbp]
+\centering
+\caption[Numerical variables and total-price correlations]{Spearman correlations of numerical variables with log of total price and available sample sizes.}
+\label{tab:eda-structure-price}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{2020} & \multicolumn{2}{c}{2026} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Variable & $\rho$ & $n$ & $\rho$ & $n$ \\
+\midrule
+Area & \textbf{0.671} & 68,165 & \textbf{0.785} & 14,824 \\
+Frontage & 0.356 & 30,143 & 0.619 & 9,742 \\
+Alley width & -- & -- & \underline{0.708} & 6,284 \\
+Floors & 0.286 & 31,439 & 0.426 & 13,945 \\
+Bedrooms & \underline{0.451} & 67,337 & 0.513 & 10,764 \\
+Bathrooms & -- & -- & 0.522 & 8,969 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As shown in Table~\ref{tab:eda-structure-price}, all six variables have positive correlations with total price where data are available. Larger areas, wider frontages and access roads, and higher floor and room counts tend to accompany higher total prices. Area has the strongest correlation in both periods, with Spearman coefficients of 0.671 in 2020 and 0.785 in 2026. In the 2026 sample, alley width and frontage also show relatively strong positive correlations of 0.708 and 0.619, respectively.
+
+However, these correlations do not establish that each variable independently increases price. For example, a property with wider road access may also be a street-front house, have a larger area, or be located in a more expensive neighborhood. The observed price difference cannot therefore be attributed to road width alone. Similarly, properties with more floors or rooms may also be larger, and the correlations do not separate the contributions of these variables.
+
+\clearpage
+\subsubsection{Relationship between categorical variables and prices}
+
+For categorical variables, we compare total prices across property types, districts, legal categories, furniture categories, sources, and collection years. Direction is not analyzed further because it is missing for 85.4\% of 2026 listings and unavailable in 2020.
+
+\paragraph{Property type.} Table~\ref{tab:eda-type-prices} summarizes median total prices and sample counts by property type in each period.
+
+\begin{table}[H]
+\centering
+\caption{Median total prices by property type, in billion VND.}
+\label{tab:eda-type-prices}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{2020} & \multicolumn{2}{c}{2026} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Group & $n$ & Median & $n$ & Median \\
+\midrule
+Alley houses & 50,566 & 3.35 & 10,834 & 12.50 \\
+Street-front houses & 15,080 & 5.80 & 3,880 & 43.50 \\
+Villas & 844 & 12.20 & 64 & 42.75 \\
+Terraced houses & 1,648 & 5.90 & 46 & 19.12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Street-front houses have higher median total prices than alley houses in both periods: 5.80 versus 3.35 billion VND in 2020, and 43.50 versus 12.50 billion in 2026. These unadjusted differences may reflect area, building scale, location, use, and source composition alongside the property-type variable. Villas and terraced houses have only 64 and 46 observations in 2026, respectively, limiting the precision of their group comparisons.
+
+\clearpage
+\paragraph{District.} Figure~\ref{fig:eda-district-price} compares the distributions of log of total price across district groups, ordered by the 2026 median.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{Image/eda/total_price_district.png}
+\caption[Total prices across districts]{Log of total-price distributions by district, ordered by the 2026 median.}
+\label{fig:eda-district-price}
+\end{figure}
+
+Districts also differ in total price. Hoan Kiem has the highest 2026 median at 80.00 billion VND, followed by Tay Ho (29.95 billion), Cau Giay (22.00 billion), and Ba Dinh (18.50 billion). The outer-area category has a median of 5.20 billion. Across the 16 district groups, the rank correlation between the two periods' median total prices is 0.90. This suggests broadly similar district ordering in the samples.
+
+\clearpage
+\paragraph{Legal status.} Table~\ref{tab:eda-legal-prices} compares median total prices across reported legal categories.
+
+\begin{table}[H]
+\centering
+\caption{Median total prices by reported legal status, in billion VND.}
+\label{tab:eda-legal-prices}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{2020} & \multicolumn{2}{c}{2026} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Group & $n$ & Median & $n$ & Median \\
+\midrule
+Title certificate & 44,634 & \textbf{3.60} & 12,972 & \textbf{15.70} \\
+Pending certificate & 288 & 3.35 & 25 & 6.50 \\
+Handwritten documents & -- & -- & 22 & 3.95 \\
+Other & 239 & 2.70 & 70 & 6.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The title-certificate group has the highest median total price in both years. However, the small sample sizes of the other groups limit the conclusions.
+
+\paragraph{Furniture.} Table~\ref{tab:eda-furniture-prices} summarizes the 2026 sample; furniture information is unavailable in 2020.
+
+\begin{table}[H]
+\centering
+\caption{Median total prices by reported furniture category in 2026, in billion VND.}
+\label{tab:eda-furniture-prices}
+\small
+\begin{tabular}{lrr}
+\toprule
+Group & $n$ & Median \\
+\midrule
+Bare handover & 194 & 21.23 \\
+Basic finishing & 1,749 & 13.30 \\
+Fully furnished & 7,225 & 14.80 \\
+Premium furniture & 129 & 13.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bare-handover properties have the highest median total price at 21.23 billion VND. Median total prices do not increase consistently with furnishing level, and sample sizes differ substantially across the groups. Given these reasons and the lack of furniture information in the 2020 sample, we exclude the furniture variable from the predictive models.
+
+\clearpage
+\paragraph{Source.}\label{sec:eda-source} Table~\ref{tab:eda-source-prices} compares total prices between Batdongsan and Nha Tot within 2026.
+
+\begin{table}[H]
+\centering
+\caption[Total prices by source in 2026]{Total prices by source in 2026. Monetary values are in billion VND.}
+\label{tab:eda-source-prices}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Source & $n$ & Q1 & Median & Q3 \\
+\midrule
+Batdongsan & 13,495 & 9.00 & 16.00 & 30.35 \\
+Nha Tot & 1,329 & 6.00 & 9.60 & 17.50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Batdongsan listings have a higher median total price than Nha Tot listings (16.00 versus 9.60 billion VND), with a wider Q1--Q3 interval. These differences describe the observed samples and may reflect differences in property size, type, location, and platform coverage.
+
+
+\paragraph{Year.}\label{sec:eda-year} Table~\ref{tab:eda-year-prices} compares the median and quartiles of total prices between the 2020 and 2026 samples.
+
+\begin{table}[H]
+\centering
+\caption[Total prices by collection year]{Total prices by collection year. Monetary values are in billion VND.}
+\label{tab:eda-year-prices}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Year & $n$ & Q1 & Median & Q3 \\
+\midrule
+2020 & 68,165 & 2.80 & 3.65 & 5.40 \\
+2026 & 14,824 & 8.70 & 15.50 & 29.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Total prices are much higher in the 2026 sample: the median is 15.50 billion VND, approximately 4.25 times the 2020 median of 3.65 billion VND. Its Q1 and Q3 are also higher, and the Q1--Q3 interval is wider (8.70--29.00 versus 2.80--5.40 billion VND), indicating greater dispersion in absolute price levels.
+
+\clearpage
+\subsection{Bivariate analysis among features}
+\label{sec:eda-non-spatial}
+
+Section 4.3 examined each variable in relation to total price. We now examine how the predictors relate to one another, considering six physical variables (area, frontage, alley width, floors, bedrooms, and bathrooms) and five categorical variables (property type, legal status, furniture, source, and collection year). This helps identify overlapping information and differences in the properties represented by each group. District, coordinates, distances, and other spatial variables are reserved for the following sections.
+
+Numerical correlations are calculated separately by year using available pairs. Group comparisons primarily use 2026, when more variables are available. Missing values are not imputed for this analysis, and sample counts accompany the summaries. The supporting tables cover all pairs within these variable groups, rather than selecting variables solely because they correlate with price.
+
+\subsubsection{Relationships between numerical variables}
+
+\begin{comment}
+Cách nhận biết xu hướng:
+Các điểm có xu hướng đi lên → tương quan dương.
+- Các điểm có xu hướng đi xuống → tương quan âm.
+- Các điểm phân tán không có xu hướng rõ ràng → tương quan yếu.
+\end{comment}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{Image/eda/non_spatial_pairplot.png}
+\caption{Numerical characteristics of Hanoi listings from 2020 and 2026 combined.}
+
+%%biểu đồ Frontage cho thấy phần lớn bất động sản có mặt tiền tương đối nhỏ, chỉ một số ít có mặt tiền rất lớn. Đây là phân phối lệch phải.
+
+
+\label{fig:eda-non-spatial-pairplot}
+\end{figure}
+
+Figure~\ref{fig:eda-non-spatial-pairplot} shows four relationships among the numerical variables.
+
+\textbf{Area - frontage.} The upward trend suggests that larger properties generally have wider frontages. The spread of points also shows that properties of similar area can differ considerably in frontage.
+% 1. Diện tích và mặt tiền. Các điểm có xu hướng đi lên, cho thấy nhà có diện tích lớn thường có mặt tiền rộng hơn. Tuy nhiên, các căn có diện tích tương đương vẫn có thể chênh lệch đáng kể về chiều rộng mặt tiền.
+
+\textbf{Bedrooms - bathrooms.} In the 2026 sample, points cluster along an upward diagonal. Properties with more bedrooms tend to have more bathrooms, suggesting that the two counts capture some of the same information about house size.
+% 2. Phòng ngủ và phòng tắm. Các điểm tập trung dọc theo đường chéo đi lên. Nhà càng nhiều phòng ngủ thường càng có nhiều phòng tắm, nên hai biến có thể phản ánh một phần thông tin giống nhau về quy mô căn nhà. Nhận xét này chỉ áp dụng cho năm 2026.
+
+\textbf{Floors - room counts.} Taller houses generally have more bedrooms and bathrooms. Bedroom counts vary widely at a given floor count, so the number of floors alone gives only a rough indication of how many bedrooms a house contains.
+% 3. Số tầng và số phòng. Nhà nhiều tầng thường có nhiều phòng ngủ và phòng tắm hơn. Tuy vậy, số phòng ngủ ở các căn cùng số tầng vẫn dao động khá lớn. Riêng quan hệ giữa số tầng và số phòng tắm chỉ quan sát được trong dữ liệu năm 2026.
+
+\textbf{Area - floors.} The horizontal bands span a wide range of areas, with little upward trend. Even small properties can have several floors. Area and floor count therefore appear to describe complementary aspects of a property.
+% 4. Diện tích và số tầng. Mỗi dải ngang ứng với một số tầng và trải rộng trên nhiều mức diện tích. Xu hướng tăng khá yếu vì nhà nhỏ vẫn có thể xây nhiều tầng. Hai biến này có thể bổ sung thông tin cho nhau khi dự đoán giá.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Image/eda/non_spatial_spearman.png}
+\caption[Correlations among numerical variables by year]{Spearman correlations among numerical variables, calculated separately for 2020 and 2026. Alley width and bathrooms are unavailable in 2020.}
+\label{fig:eda-non-spatial-correlations}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Relationships between numerical variables and sample sizes.}
+\label{tab:eda-non-spatial-pairs}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{2020} & \multicolumn{2}{c}{2026} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Pair & $\rho_s$ & $n$ & $\rho_s$ & $n$ \\
+\midrule
+Bedrooms--Bathrooms & -- & -- & \textbf{0.774} & 8,879 \\
+Floors--Bathrooms & -- & -- & 0.765 & 8,851 \\
+Area--Frontage & 0.435 & 30,143 & 0.706 & 9,742 \\
+Area--Alley width & -- & -- & 0.573 & 6,284 \\
+Floors--Bedrooms & \textbf{0.443} & 31,086 & 0.529 & 10,526 \\
+Area--Floors & 0.034 & 31,439 & 0.249 & 13,945 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In 2026, bathroom count is strongly correlated with both bedroom count ($\rho_s=0.774$) and the number of floors ($\rho_s=0.765$). These associations suggest that the three variables capture overlapping information about building size. Including all three in a linear model could increase the risk of multicollinearity and make individual coefficient estimates less stable. Given this overlap and the absence of bathroom data for all 2020 listings, we excluded bathroom count from the variable set used to train our models and retained bedroom count and the number of floors.
+
+Area is also strongly correlated with frontage in 2026 ($\rho_s=0.706$), but its association with the number of floors is weaker in both 2026 ($\rho_s=0.249$) and 2020 ($\rho_s=0.034$).
+
+\subsubsection{Relationships between categorical variables}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Image/eda/non_spatial_categorical_composition.png}
+\caption[Property types by source and furniture category]{Property types by source (left) and furniture category (right).}
+\label{fig:eda-non-spatial-categories}
+\end{figure}
+
+Alley houses account for similar shares of the Hanoi Housing Dataset (2020) and the Batdongsan sample, at 74.2\% and 76.2\%, respectively. In the Nha Tot sample, street-front houses are the largest group (50.6\%), compared with 22.1\% for the 2020 sample and 23.8\% for Batdongsan. Both the 2020 dataset and the Nha Tot sample include villas and terraced houses. Neither type appears in the Batdongsan sample.
+
+Among 2026 listings with furniture information, street-front houses account for 34.0\% of bare-handover listings and 22.5\% of fully furnished listings. A separate comparison by legal status gives street-front shares of 25.2\% for listings with title certificates and 40.0\% for those with pending certificates. The latter estimate is based on only 25 listings.
+
+\subsubsection{Numerical variables across categorical groups}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{Image/eda/non_spatial_physical_by_type.png}
+\caption{Physical-variable distributions by property type in 2026.}
+\label{fig:eda-non-spatial-type-boxplots}
+\end{figure}
+
+Figure~\ref{fig:eda-non-spatial-type-boxplots} shows that villas have the largest median area (180~m\textsuperscript{2}) and alley houses the smallest (50~m\textsuperscript{2}) in the 2026 sample. Villas and street-front houses generally have wider frontages than terraced and alley houses. Among listings with road width data, the median access road is considerably wider for street-front houses than for alley houses (17~m versus 4~m). Despite their larger area, villas have a median of four floors, while street-front houses have the highest median at six. Street-front houses also tend to have more bedrooms and bathrooms, with a median of five of each compared with four of each in the other three groups.
+% Hình 12 cho thấy trong mẫu năm 2026, biệt thự có diện tích trung vị lớn nhất (180 m²), còn nhà trong ngõ có diện tích trung vị nhỏ nhất (50 m²).
+% Biệt thự và nhà mặt phố thường có mặt tiền rộng hơn nhà liền kề và nhà trong ngõ.
+% Trong các tin có thông tin về đường vào, độ rộng trung vị của đường trước nhà mặt phố là 17 m, lớn hơn nhiều so với 4 m ở nhà trong ngõ.
+% Dù có diện tích lớn nhất, biệt thự chỉ có trung vị 4 tầng, trong khi nhà mặt phố có trung vị cao nhất với 6 tầng.
+% Nhà mặt phố cũng thường có nhiều phòng ngủ và phòng tắm hơn. Trung vị là 5 phòng ngủ và 5 phòng tắm, so với 4 phòng ngủ và 4 phòng tắm ở mỗi nhóm còn lại.
+
+\begin{table}[H]
+\centering
+\caption[Area by source and furniture in 2026]{Area distributions by source and furniture in 2026. Areas are in m\textsuperscript{2}; $n$ counts listings with an observed area and category.}
+\label{tab:eda-non-spatial-area-groups}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Group & $n$ & Q1 & Median & Q3 \\
+\midrule
+Batdongsan & 13,495 & 42.0 & 55.0 & 86.0 \\
+Nha Tot & 1,329 & 35.0 & 46.0 & 68.0 \\
+\midrule
+Bare handover & 194 & 52.0 & 82.5 & 128.0 \\
+Basic finishing & 1,749 & 40.0 & 54.0 & 87.0 \\
+Fully furnished & 7,225 & 40.0 & 54.0 & 80.0 \\
+Premium furniture & 129 & 40.0 & 50.0 & 75.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:eda-non-spatial-area-groups} shows that properties listed on Batdongsan in 2026 had a larger median area than those on Nha Tot (55 versus 46~m$^2$) and a wider interquartile range (44 versus 33~m$^2$). Among the furniture categories, properties handed over unfinished had the largest median area at 82.5~m$^2$, compared with 54~m$^2$ for both basic finishing and full furnishings and 50~m$^2$ for premium furnishings. Unfinished properties also varied most in size. The middle 50\% ranged from 52 to 128~m$^2$, an interquartile range of 76~m$^2$ compared with 35--47~m$^2$ for the other three groups.
+% 1. Năm 2026, nhà trên Batdongsan có diện tích trung vị lớn hơn nhà trên Nha Tot (55 so với 46 m²). Diện tích cũng phân tán hơn, với khoảng tứ phân vị lần lượt là 44 và 33 m².
+% 2. Nhà bàn giao thô có diện tích trung vị lớn nhất (82,5 m²). Nhóm nội thất cơ bản và nhóm đầy đủ nội thất cùng có trung vị 54 m², còn nhóm nội thất cao cấp là 50 m².
+% 3. Diện tích nhà bàn giao thô cũng phân tán nhất. 50% số căn ở giữa phân phối có diện tích từ 52 đến 128 m², nên khoảng tứ phân vị là 76 m², so với 35–47 m² ở ba nhóm còn lại.
+
+\subsection{Spatial feature analysis}
+\label{sec:spatial-analysis}
+
+Two houses in the same district can differ in their proximity to employment centres, transport and everyday services. Therefore, we examine the eight spatial features.
+
+\subsubsection{Feature distributions}
+
+\begin{table}[H]
+\centering
+\caption[Spatial features by year]{Spatial features by year. Brackets show the middle 50\% of listings. The first five rows report kilometres and the last three report counts within 1~km.}
+\label{tab:spatial-eight}
+\small
+\begin{tabular}{lrr}
+\toprule
+Feature & 2020 median [Q1, Q3] & 2026 median [Q1, Q3] \\
+\midrule
+Hoan Kiem Lake & 5.00 [3.57, 6.59] & 5.07 [3.41, 6.71] \\
+Western CBD & 5.27 [3.97, 7.45] & 5.30 [3.45, 7.97] \\
+Nearest bus terminal & 3.17 [2.19, 4.16] & 3.34 [2.22, 4.33] \\
+Nearest lake shore & 0.95 [0.58, 1.68] & 1.04 [0.59, 2.01] \\
+Nearest major hospital & 1.12 [0.66, 2.07] & 1.21 [0.68, 2.39] \\
+\midrule
+Schools & 21 [14, 27] & 21 [11, 28] \\
+Retail outlets & 9 [5, 13] & 9 [5, 13] \\
+Bus stops & 32 [21, 41] & 33 [19, 43] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Median distances to both centres differ by less than 0.1~km between samples. The spread around the western CBD differs more. The middle half of listings spans 3.48~km in 2020 and 4.52~km in 2026. School counts also vary more widely in 2026 despite an unchanged median of 21.
+
+We use the same 2026 map extract for both samples. The 2020 counts therefore describe the locations of older listings using the later map. Differences between years reflect the mix of locations sampled and cannot establish how infrastructure changed. Where coordinates were missing, the modelling pipeline used district medians from the training data, with overall training medians as a fallback. Listings assigned the same coordinates consequently share spatial measurements.
+
+\subsubsection{Relationships with price and between features}
+
+Figure~\ref{fig:spatial-eight} compares Spearman correlations with $\log_{10}(\text{total price})$. A negative distance correlation means that more distant properties tend to rank lower in price. A positive count correlation means that higher-priced listings tend to have more mapped services nearby.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{Image/eda/spatial_eight.png}
+\caption[Spatial features and total price by year]{Spearman correlations between each spatial feature and log total price by year.}
+\label{fig:spatial-eight}
+\end{figure}
+
+\textbf{The two centres.} Distance to the western CBD has the strongest negative association among the five distances in both years ($-0.260$ in 2020 and $-0.251$ in 2026). The association for Hoan Kiem Lake is weaker in 2020 ($-0.112$) and closer to the western CBD estimate in 2026 ($-0.220$).
+
+\textbf{Local and interprovincial transport.} The number of bus stops has the largest positive correlation with price in both samples ($0.217$ and $0.277$). Distance to an interprovincial terminal has the weakest association of all eight features ($0.016$ and $-0.059$).
+
+\textbf{Lake shores and hospitals.} The price correlation for lake distance changes from $-0.135$ to $-0.230$, while that for hospital distance changes from $-0.196$ to $-0.240$.
+
+\textbf{Schools and retail.} School counts correlate positively with price ($0.149$ and $0.229$), as do retail counts ($0.187$ and $0.275$). In 2026 the retail and bus-stop correlations with price differ by only $0.002$.
+% Trong bán kính 1 km quanh mỗi căn nhà, số trường học và số địa điểm mua sắm (chợ, siêu thị, trung tâm thương mại...) đều có tương quan thuận yếu với tổng giá rao bán.
+% Hệ số Spearman năm 2020 và 2026 lần lượt là 0,149 và 0,229 với số trường học, 0,187 và 0,275 với số địa điểm mua sắm.
+% Năm 2026, số địa điểm mua sắm và số điểm dừng xe buýt có mức tương quan với giá gần bằng nhau (0,275 và 0,277). Chênh lệch 0,002 là hiệu của hai hệ số này.
+
+\textbf{Relationships among spatial features.} Figure~\ref{fig:spatial-matrices} compares all 28 pairs of spatial features across the two samples. The first five features measure distances, while the last three count amenities within 1~km.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{Image/eda/spatial_matrices.png}
+\caption[Correlations among spatial features by year]{Spearman correlations among the eight spatial features in 2020 and 2026. Both panels use the same scale. Blue indicates positive correlations and orange indicates negative correlations.}
+\label{fig:spatial-matrices}
+\end{figure}
+
+\textbf{Local amenities.} School and retail counts have the strongest positive correlation in both samples ($0.712$ in 2020 and $0.767$ in 2026). Bus-stop counts also correlate with school counts ($0.673$ and $0.757$) and retail counts ($0.643$ and $0.715$). 
+% Các hệ số lần lượt ứng với năm 2020 và 2026. Số trường học và số điểm mua sắm có tương quan mạnh nhất (0,712 và 0,767).
+% Tương quan của số điểm dừng xe buýt với số trường học là 0,673 và 0,757, với số điểm mua sắm là 0,643 và 0,715.
+% Nói cách khác, khu vực có nhiều trường học thường cũng có nhiều nơi mua sắm và điểm dừng xe buýt. Cả ba biến có thể cùng phản ánh mật độ tiện ích quanh nhà.
+% Vì vậy, ba biến có thể chứa thông tin trùng lặp và làm tăng nguy cơ đa cộng tuyến trong hồi quy tuyến tính. Chỉ dựa vào các hệ số tương quan này thì chưa đủ cơ sở để loại biến.
+
+\textbf{Centrality and access.} Distance to Hoan Kiem Lake has little rank correlation with distance to the western CBD ($-0.176$ in 2020 and $-0.092$ in 2026). The two distances therefore describe different aspects of location. In both samples, listings farther from Hoan Kiem Lake tend to have fewer retail outlets nearby ($-0.633$ and $-0.676$) and longer distances to a major hospital ($0.494$ and $0.620$).
+% Hai khoảng cách đến Hồ Hoàn Kiếm và trung tâm phía Tây có tương quan yếu. Nhà càng xa Hồ Hoàn Kiếm thường càng ít điểm mua sắm xung quanh và càng xa bệnh viện lớn.
+
+\textbf{Differences between samples.} The correlation between distances to the nearest lake shore and major hospital is higher in the 2026 sample ($0.552$) than in the 2020 sample ($0.281$).
+% Khoảng cách đến hồ và đến bệnh viện có tương quan cao hơn trong mẫu 2026. Vì cả hai mẫu dùng chung bản đồ năm 2026, chênh lệch có thể do vị trí các tin đăng khác nhau.
+
+\section{Predictive modeling}
+\label{sec:modeling}
+
+\begingroup
+\raggedright
+\setlength{\parskip}{5pt}
+\setlist[itemize]{leftmargin=*,nosep,label={-}}
+\subsection{Problem formulation}
+\label{sec:formulation}
+We treat price estimation as a supervised regression problem and the target is the base-10 logarithm of the price (in VND).\par
+\textbf{Data split.} The modelling dataset contains 82,962 listings, including 68,138 from 2020 and 14,824 from 2026. We randomly selected 20\% of each year's listings for testing, stratified by district group and using a random seed of 42. The test set contains 16,593 listings (13,628 from 2020 and 2,965 from 2026). We trained all six models on the remaining 66,369 listings (54,510 from 2020 and 11,859 from 2026).\par
+Feature sets: Both models will be trained and validated using two feature sets to investigate the value of spatial features in improving prediction:\par
+\begin{itemize}
+\item Basic set (33 features):
+\item size and shape (5): log\_area, floors, bedrooms, frontage\_m, alley\_width\_m
+\item location (2): latitude, longitude
+\item district (16): an indicator for each district (Ba Đình, Bắc Từ Liêm, Cầu Giấy, Đống Đa, Gia Lâm, Hà Đông, Hai Bà Trưng, Hoài Đức, Hoàn Kiếm, Hoàng Mai, Long Biên, Nam Từ Liêm, Tây Hồ, Thanh Trì, Thanh Xuân, and a group for the other suburban districts)
+\item property type (4): alley house, street-front house, townhouse, villa
+\item missing value indicators (4): floors\_missing, bedrooms\_missing, frontage\_m\_missing, alley\_width\_m\_missing
+\item period and source (2): is\_2026, is\_nhatot
+\item Spatial set (41 features): the basic set and 8 spatial features: dist\_center\_km, dist\_cbd\_west\_km, dist\_bus\_station\_km, dist\_lake\_km, dist\_hospital\_km, n\_school\_1km, n\_market\_1km and n\_bus\_stop\_1km
+\end{itemize}
+The two feature sets are used on the same train and test split, so any performance gap between the models stems from the spatial features.\par
+\textbf{Missing values.} Before imputation, 45.3\% of the 66,369 training listings lacked information on the number of floors, 51.8\% lacked frontage measurements and 92.4\% lacked alley width measurements. None of the 2020 listings reported alley width.\par
+For linear models, properties lacking floor, bedroom and alley information are imputed using the most frequent value for that property type. Frontage is imputed using a distance weighted k-nearest neighbour (k=5) approach based on log area, floors, bedrooms and proximity to the city centre.\par
+Tree models retain original missing data as they are capable of managing this during the tree splitting process (Random Forest, XGBoost and LightGBM).\par
+Missing values in the original data are indicated by *\_missing features in all models.~ Furthermore, all imputation is learnt using the training set only.\par
+Hyperparameter tuning: Five-fold cross-validation is used to optimize hyperparameters using the training set. The hyperparameter configuration identified as providing the smallest mean validated root mean squared error (on the log scale) for a given model and feature list is subsequently re-trained on the complete training set. Models are then assessed once on the test set.\par
+\subsection{Model implementation}
+\label{sec:model-implementation}
+\subsubsection{Linear regression}
+Linear Regression is the simplest model in our comparison and serves as the baseline. It predicts the log price as a weighted sum of the features:\par
+\begin{center}$\hat y_i$ = $\beta_0$ + $\beta_1 x_{i1}$ + $\ldots$ + $\beta_p x_{ip}$, with the coefficients chosen to minimize $\sum_i (y_i-\hat y_i)^2$ (1)\end{center}
+where $y_i$ is the log10 price of listing i, $x_{ij}$ is the value of feature j and p is the number of features. The coefficients are found directly by ordinary least squares (OLS), so the model has no hyperparameter to tune.\par
+We used scikit-learn 1.9.1 (LinearRegression) on the linear version of the data. All features are standardized with StandardScaler inside a pipeline.\par
+\subsubsection{Ridge}
+Ridge regression (Hoerl \& Kennard, 1970) keeps the linear form of Eq. (1) but adds a penalty on the size of the coefficients:\par
+\begin{center}$\hat\beta$ = argmin [ $\sum_i (y_i-\hat y_i)^2$ + $\alpha$ $\sum_j \beta_j^2$ ] (2)\end{center}
+The parameter $\alpha \geq 0$ controls the strength of the penalty. With $\alpha$ = 0, Ridge is the same as OLS. A larger $\alpha$ pulls all coefficients toward zero, but none of them becomes exactly zero, unlike Lasso (Section 5.2.3). This reduces the variance of the estimates, especially when features are strongly correlated, at the cost of some bias. Because the penalty depends on the scale of each feature, standardization is necessary here, not only useful for interpretation.\par
+Ridge was implemented with scikit-learn 1.9.1 (Ridge) on the linear version of the data, in a pipeline with StandardScaler.\par
+\textbf{Fixed parameters:}\par\nobreak
+\begin{itemize}
+\item solver=\textquotedbl{}cholesky\textquotedbl{}: closed-form solution
+\item fit\_intercept=True: the intercept is not penalized
+\item All 33 (base) and 41 (spatial) features are used, with no reference dummy dropped
+\end{itemize}
+\textbf{Tuned hyperparameters:}\par\nobreak
+\begin{itemize}
+\item alpha: 13 values evenly spaced on a log scale from $10^{-4}$ to $10^{2}$
+\end{itemize}
+\textbf{Best configuration:}\par\nobreak
+\begin{itemize}
+\item alpha=$10^{-4}$ for both feature sets
+\item CV RMSE: 0.1656 (base) and 0.1577 (spatial)
+\end{itemize}
+\subsubsection{Lasso}
+Lasso regression (Tibshirani, 1996) also keeps the linear form of Eq. (1), but it penalizes the sum of the absolute values of the coefficients instead of their squares:\par
+\begin{center}$\hat\beta$ = argmin [ (1 / 2n) $\sum_i (y_i-\hat y_i)^2$ + $\alpha$ $\sum_j |\beta_j|$ ] (3)\end{center}
+where n is the number of training listings. Unlike Ridge, this penalty can set some coefficients exactly to zero, so Lasso also performs feature selection.\par
+Lasso was implemented with scikit-learn 1.9.1 (Lasso) on the linear version of the data, in a pipeline with StandardScaler.\par
+\textbf{Fixed parameters:}\par\nobreak
+\begin{itemize}
+\item max\_iter=20000, tol=$10^{-4}$: maximum number of iterations and convergence tolerance of the coordinate descent solver
+\item random\_state=42: for reproducibility
+\item All 33 (base) and 41 (spatial) features are used, with no reference dummy dropped
+\end{itemize}
+\textbf{Tuned hyperparameters:}\par\nobreak
+\begin{itemize}
+\item alpha: 13 values evenly spaced on a log scale from $10^{-5}$ to 1
+\end{itemize}
+\textbf{Best configuration:}\par\nobreak
+\begin{itemize}
+\item alpha=2.6 $\times$ $10^{-5}$ (base) and alpha=$10^{-5}$ (spatial)
+\item CV RMSE: 0.1656 (base) and 0.1577 (spatial)
+\end{itemize}
+\subsubsection{Random forest}
+Random Forest (Breiman, 2001) builds many decision trees, each on a random bootstrap sample of the listings and using a random subset of the features at each split. The prediction is the average of the predictions of all trees, which reduces the variance of a single deep tree.\par
+Random Forest was implemented with scikit-learn 1.9.1 (RandomForestRegressor) on the tree version of the data, without imputation or scaling.\par
+\textbf{Fixed parameters:}\par\nobreak
+\begin{itemize}
+\item criterion=\textquotedbl{}squared\_error\textquotedbl{}: squared error loss
+\item bootstrap=True: each tree is trained on a bootstrap sample of the listings
+\item n\_estimators=500: number of trees
+\item random\_state=42: for reproducibility
+\end{itemize}
+\textbf{Tuned hyperparameters:}\par\nobreak
+\begin{itemize}
+\item max\_depth=None, min\_samples\_leaf=1, max\_features=0.5
+\item max\_depth=25, min\_samples\_leaf=1, max\_features=\textquotedbl{}sqrt\textquotedbl{}
+\item max\_depth=15, min\_samples\_leaf=5, max\_features=0.5
+\end{itemize}
+\textbf{Best configuration:}\par\nobreak
+\begin{itemize}
+\item max\_depth=None, min\_samples\_leaf=1, max\_features=0.5 for both feature sets
+\item CV RMSE: 0.1285 (base) and 0.1249 (spatial)
+\end{itemize}
+\subsubsection{LightGBM}
+The LightGBM model was implemented with LGBMRegressor. It builds many decision trees one after another, and each new tree tries to correct the prediction errors of the previous trees. Its trees are grown leaf-wise on histogram-binned features.\par
+\textbf{Fixed parameters:}\par\nobreak
+\begin{itemize}
+\item objective=\textquotedbl{}regression\textquotedbl{}: squared error loss
+\item subsample=0.8, subsample\_freq=1: each tree receives only 80\% randomly selected listings
+\item colsample\_bytree=0.8: each tree receives only 80\% randomly selected features
+\item n\_estimators \texttt{<=} 2000: determined by early stopping (stops after 100 rounds if no CV RMSE improvement)
+\item random\_state=42: for reproducibility
+\end{itemize}
+\textbf{Tuned hyperparameters:}\par\nobreak
+\begin{itemize}
+\item learning\_rate: 0.03, 0.05, 0.1
+\item num\_leaves: 31, 63, 127
+\item min\_child\_samples: 20, 50
+\end{itemize}
+\textbf{Best configuration:}\par\nobreak
+\begin{itemize}
+\item learning\_rate=0.03, num\_leaves=127, min\_child\_samples=20
+\item n\_estimators=798 (base) and 826 (spatial)
+\item CV RMSE: 0.1248 (base) and 0.1237 (spatial)
+\end{itemize}
+\subsubsection{XGBoost}
+XGBoost was implemented with XGBRegressor. Contrary to LightGBM, the model builds its trees level by level until reaching a maximum depth and penalizes both the number of leaves and their values, in addition to supporting handling of missing values.\par
+\textbf{Fixed parameters:}\par\nobreak
+\begin{itemize}
+\item objective=\textquotedbl{}reg:squarederror\textquotedbl{}: squared error loss function
+\item tree\_method=\textquotedbl{}hist\textquotedbl{}: histogram-based splits
+\item subsample=0.8, colsample\_bytree=0.8: use a random 80\% of the listings and of the features for each tree
+\item reg\_lambda=1, gamma=0: default regularization
+\item n\_estimators $\leq$ 2000: determined using early stopping, as in LightGBM
+\item random\_state=42: for reproducibility
+\end{itemize}
+\textbf{Tuned hyperparameters:}\par\nobreak
+\begin{itemize}
+\item learning\_rate: 0.03, 0.05, 0.1
+\item max\_depth: 4, 6, 8
+\item min\_child\_weight: 1, 5
+\end{itemize}
+\textbf{Best configuration:}\par\nobreak
+\begin{itemize}
+\item Base set : learning\_rate=0.03, max\_depth=8, min\_child\_weight=5, n\_estimators=665; CV RMSE 0.1256
+\item Spatial set: learning\_rate=0.03, max\_depth=8, min\_child\_weight=1, n\_estimators=692; CV RMSE 0.1242
+\end{itemize}
+\clearpage
+\subsection{Evaluation metrics}
+\label{sec:evaluation-metrics}
+We evaluated all six models on the same test set of 16,593 listings from 2020 and 2026 using the following five metrics.\par
+\begin{itemize}
+\item $R^2$: the share of variance explained (1 is perfect, 0 is no better than the mean).
+\[R^2=1-\frac{\sum_{i=1}^{n}(y_i-\hat y_i)^2}{\sum_{i=1}^{n}(y_i-\bar y)^2},\qquad \bar y=\frac{1}{n}\sum_{i=1}^{n}y_i\]
+\item MAE: the average absolute error.
+\[\mathrm{MAE}=\frac{1}{n}\sum_{i=1}^{n}|y_i-\hat y_i|\]
+\item MSE: the average squared error, which gives more weight to large errors.
+\[\mathrm{MSE}=\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat y_i)^2\]
+\item RMSE: the square root of MSE.
+\[\mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat y_i)^2}\]
+\item MdAPE: the median absolute percentage error, unaffected by a small number of highly erroneous items.
+\[\mathrm{MdAPE}=100\%\times\operatorname{median}_{1\le i\le n}\left|\frac{P_i-\hat P_i}{P_i}\right|,\qquad P_i=10^{y_i},\quad\hat P_i=10^{\hat y_i}\]
+\end{itemize}
+These are analysed both on the log scale (showing relative error) and on the price scale (in billion VND). We compare the models mainly with the RMSE on the log scale and the MdAPE, because the errors in VND are dominated by a few very expensive houses.\par
+\endgroup
+
+\section{Results}
+\label{sec:results}
+
+\begin{table}[H]
+\centering
+\caption{Test results for both years combined.}
+\label{tab:pooled-test}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+Model & Features & RMSE (log) & MdAPE (\%) & $R^2$ (log) & MAE (billion VND) \\
+\midrule
+Linear Regression & Base & 0.1563 & 19.92 & 0.8409 & 3.25 \\
+ & Spatial & 0.1523 & 19.18 & 0.8490 & 3.16 \\
+\addlinespace[3pt]
+Ridge & Base & 0.1563 & 19.91 & 0.8409 & 3.25 \\
+ & Spatial & 0.1523 & 19.19 & 0.8490 & 3.16 \\
+\addlinespace[3pt]
+Lasso & Base & 0.1563 & 19.93 & 0.8409 & 3.25 \\
+ & Spatial & 0.1523 & 19.20 & 0.8490 & 3.16 \\
+\addlinespace[3pt]
+Random Forest & Base & 0.1339 & 14.84 & 0.8833 & 2.49 \\
+ & Spatial & 0.1318 & \textbf{14.50} & 0.8869 & 2.46 \\
+\addlinespace[3pt]
+LightGBM & Base & 0.1292 & 15.42 & 0.8913 & \textbf{2.44} \\
+ & Spatial & \textbf{0.1282} & 15.11 & \textbf{0.8929} & \textbf{2.44} \\
+\addlinespace[3pt]
+XGBoost & Base & 0.1288 & 15.12 & 0.8920 & 2.47 \\
+ & Spatial & 0.1283 & 15.02 & \textbf{0.8929} & 2.50 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+All three tree-based models outperformed the linear models on all four metrics, even when the tree-based models used only the base features.
+
+Adding the eight spatial features reduced log RMSE and MdAPE for all six models. The linear models saw the largest relative drop in log RMSE (2.6\%), followed by Random Forest (1.6\%), LightGBM (0.8\%) and XGBoost (0.4\%).
+
+The gains were less consistent when we measured errors in VND. MAE fell from 3.25 to 3.16 billion VND for the linear models and from 2.49 to 2.46 billion VND for Random Forest. It stayed at 2.44 billion VND for LightGBM at the precision shown and rose from 2.47 to 2.50 billion VND for XGBoost.
+
+% Answer all four research questions explicitly, relating final model results to EDA.
+% Distinguish associations, predictive contributions, and causal claims.
+% Discuss selection bias, sample composition, missingness, coordinate uncertainty,
+% exploratory test reuse, and remaining evaluation limitations.
+
+\section{Conclusion}
+\label{sec:conclusion}
+% Suggested length: 1--2 pages.
+
+\subsection{Findings}
+
+We now answer each of the four research questions from the introduction in turn.
+
+\begin{enumerate}[leftmargin=*, itemsep=8pt]
+    \item \textbf{How are property size, type, and location associated with housing prices?}\par\nobreak
+    Larger houses generally had higher prices in both years. Street-front houses also had higher median prices than houses in alleys. Prices varied across districts. In 2026, Hoan Kiem had the highest median price at 80 billion VND.
+    \item \textbf{How do price and unit-price distributions differ between the 2020 and 2026 samples, considering differences in property composition and location?}\par\nobreak
+    Both total prices and prices per square metre were higher and more widely spread in the 2026 sample. The median price was 15.50 billion VND in 2026 and 3.65 billion VND in 2020. The median price per square metre was 281.18 million VND in 2026 and 90.32 million VND in 2020. Because the samples differed in property types, locations and data sources, these differences alone cannot tell us how much prices rose across Hanoi.
+    \item \textbf{How do linear and tree-based models compare in predicting house prices in Hanoi?}\par\nobreak
+    On the combined test set, all three tree-based models outperformed the three linear models on all four measures. With the added spatial features, LightGBM had the lowest log RMSE (0.1282), while Random Forest had the lowest median absolute percentage error (14.50\%). Linear Regression, Ridge and Lasso gave nearly identical results.
+    \item \textbf{Do additional spatial features improve prediction over the base features?}\par\nobreak
+    Yes, for log RMSE and MdAPE. Both fell for all six models, although MAE in VND did not always improve. Log RMSE fell by 2.6\% for the linear models and by 0.4\% to 1.6\% for the tree-based models. Trees can already learn local price patterns from coordinates. Linear models may benefit more from direct measures such as distance to Hoan Kiem Lake.
+\end{enumerate}
+
+\subsection{Study limitations}
+Our study has several limitations. 
+
+First, we predict prices, not real selling prices, which are not public. 
+Second, GPS coordinates are missing for part of the listings, especially in the 2020 data. These coordinates were filled from lookup tables, geocoding or district medians, so they are not always the exact house location. 
+Third, we only have data for two periods, 2020 and 2026, which is not enough to measure the effect of time precisely or to study trends between these years. In addition, the 2020 dataset has fewer features than the 2026 data, so many values had to be imputed. The OpenStreetMap features describe the city in 2026, even for 2020 listings. 
+Finally, villas and townhouses are rare in the test set, and listings above 100 billion VND are hard to predict, so results for these groups are less reliable. 
+
+\subsection{Future work}
+% Suggest transaction data, more time periods, and spatial/temporal validation.
+% Mention a user interface only as future work unless an actual demo is developed.
+Several extensions could improve this work. 
+
+Collecting data over more years would allow a better analysis of how prices change over time. Using real transaction prices, if they become available, would make the model closer to the true market value. Better geocoding would give more accurate coordinates for every listing, and travel times could replace straight-line distances. Information about urban planning projects, such as new metro lines or roads, could also be added as features. 
+
+On the modeling side, wider hyperparameter grids, prediction intervals and a correction when converting log prices back to VND could make the predictions more accurate and more useful in practice. 
+
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{99}
+\end{thebibliography}
+
+\clearpage
+
+\end{document}

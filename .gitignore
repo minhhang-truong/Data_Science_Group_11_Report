@@ -1,0 +1,36 @@
+# LaTeX build files
+*.aux
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.bbl
+*.blg
+*.xdv
+/build/
+
+# Local analysis, working drafts and review notes
+/Data/
+*.docx
+/review_report.md
+
+# Unused figures from earlier drafts
+/Image/eda/26_stacked_type_district.png
+/Image/eda/27_heatmap_corr_by_period.png
+/Image/eda/32_contour_ppm2.png
+/Image/eda/51_map_landmarks.png
+/Image/eda/56_corr_spatial.png
+/Image/eda/total_price_distance.png
+/Image/eda/total_price_factors.png
+/Image/eda/total_price_period_groups.png
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
