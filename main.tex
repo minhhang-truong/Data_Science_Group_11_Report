@@ -566,7 +566,7 @@ For each key, we take the median latitude and longitude of the 2026 listings wit
 \midrule\endhead
 1 & (street, ward, district) & Part of the street inside the ward & 66,085 & 337 \\
 \addlinespace[3pt]
-2 & (street, district) & The street inside the district & 8,641 & 1366 \\
+2 & (street, district) & The street inside the district & 8,641 & 13 \\
 \addlinespace[3pt]
 3 & (ward, district) & Centre of the ward (not street level) & 7,443 & 33 \\
 \addlinespace[3pt]
@@ -1264,8 +1264,8 @@ Ridge was implemented with scikit-learn 1.9.1 (Ridge) on the linear version of t
 \end{itemize}
 \textbf{Best configuration:}\par\nobreak
 \begin{itemize}
-\item alpha=$10^{-4}$ for both feature sets
-\item CV RMSE: 0.1656 (base) and 0.1577 (spatial)
+\item $\alpha=31.62$ (base) and $\alpha=10$ (spatial)
+\item CV RMSE: 0.1574 (base) and 0.1529 (spatial)
 \end{itemize}
 \subsubsection{Lasso}
 Lasso regression~\cite{lasso} also keeps the linear form of Eq. (1), but it penalizes the sum of the absolute values of the coefficients instead of their squares:\par
@@ -1284,8 +1284,8 @@ Lasso was implemented with scikit-learn 1.9.1 (Lasso) on the linear version of t
 \end{itemize}
 \textbf{Best configuration:}\par\nobreak
 \begin{itemize}
-\item alpha=2.6 $\times$ $10^{-5}$ (base) and alpha=$10^{-5}$ (spatial)
-\item CV RMSE: 0.1656 (base) and 0.1577 (spatial)
+\item $\alpha=2.61\times10^{-5}$ (base) and $\alpha=6.81\times10^{-5}$ (spatial)
+\item CV RMSE: 0.1574 (base) and 0.1529 (spatial)
 \end{itemize}
 \subsubsection{Random forest}
 Random Forest~\cite{forest} builds many decision trees, each on a random bootstrap sample of the listings and using a random subset of the features at each split. The prediction is the average of the predictions of all trees, which reduces the variance of a single deep tree.\par
@@ -1306,7 +1306,7 @@ Random Forest was implemented with scikit-learn 1.9.1 (RandomForestRegressor) on
 \textbf{Best configuration:}\par\nobreak
 \begin{itemize}
 \item max\_depth=None, min\_samples\_leaf=1, max\_features=0.5 for both feature sets
-\item CV RMSE: 0.1285 (base) and 0.1249 (spatial)
+\item CV RMSE: 0.1370 (base) and 0.1341 (spatial)
 \end{itemize}
 \subsubsection{LightGBM}
 We used LGBMRegressor to fit LightGBM~\cite{lightgbm}. It builds many decision trees one after another, and each new tree tries to correct the prediction errors of the previous trees. Its trees are grown leaf-wise on histogram-binned features.\par
@@ -1320,15 +1320,15 @@ We used LGBMRegressor to fit LightGBM~\cite{lightgbm}. It builds many decision t
 \end{itemize}
 \textbf{Tuned hyperparameters:}\par\nobreak
 \begin{itemize}
-\item learning\_rate: 0.03, 0.05, 0.1
-\item num\_leaves: 31, 63, 127
+\item learning\_rate: 0.03, 0.05
+\item num\_leaves: 63, 127
 \item min\_child\_samples: 20, 50
 \end{itemize}
 \textbf{Best configuration:}\par\nobreak
 \begin{itemize}
 \item learning\_rate=0.03, num\_leaves=127, min\_child\_samples=20
-\item n\_estimators=798 (base) and 826 (spatial)
-\item CV RMSE: 0.1248 (base) and 0.1237 (spatial)
+\item n\_estimators=1106 (base) and 873 (spatial)
+\item CV RMSE: 0.1319 (base) and 0.1309 (spatial)
 \end{itemize}
 \subsubsection{XGBoost}
 We used XGBRegressor to fit XGBoost~\cite{xgboost}. Contrary to LightGBM, the model builds its trees level by level until reaching a maximum depth and penalizes both the number of leaves and their values, in addition to supporting handling of missing values.\par
@@ -1343,32 +1343,30 @@ We used XGBRegressor to fit XGBoost~\cite{xgboost}. Contrary to LightGBM, the mo
 \end{itemize}
 \textbf{Tuned hyperparameters:}\par\nobreak
 \begin{itemize}
-\item learning\_rate: 0.03, 0.05, 0.1
-\item max\_depth: 4, 6, 8
+\item learning\_rate: 0.03, 0.05
+\item max\_depth: 6, 8
 \item min\_child\_weight: 1, 5
 \end{itemize}
 \textbf{Best configuration:}\par\nobreak
 \begin{itemize}
-\item Base set : learning\_rate=0.03, max\_depth=8, min\_child\_weight=5, n\_estimators=665; CV RMSE 0.1256
-\item Spatial set: learning\_rate=0.03, max\_depth=8, min\_child\_weight=1, n\_estimators=692; CV RMSE 0.1242
+\item Base set : learning\_rate=0.03, max\_depth=8, min\_child\_weight=1, n\_estimators=1359; CV RMSE 0.1319
+\item Spatial set: learning\_rate=0.03, max\_depth=8, min\_child\_weight=1, n\_estimators=1053; CV RMSE 0.1311
 \end{itemize}
 \clearpage
 \subsection{Evaluation metrics}
 \label{sec:evaluation-metrics}
-We evaluated all six models on the same test set of 16,593 listings from 2020 and 2026 using the following five metrics.\par
+We evaluated all six models on the same test set of 16,593 listings from 2020 and 2026 using the following four metrics.\par
 \begin{itemize}
 \item $R^2$: the share of variance explained (1 is perfect, 0 is no better than the mean).
 \[R^2=1-\frac{\sum_{i=1}^{n}(y_i-\hat y_i)^2}{\sum_{i=1}^{n}(y_i-\bar y)^2},\qquad \bar y=\frac{1}{n}\sum_{i=1}^{n}y_i\]
-\item MAE: the average absolute error.
-\[\mathrm{MAE}=\frac{1}{n}\sum_{i=1}^{n}|y_i-\hat y_i|\]
-\item MSE: the average squared error, which gives more weight to large errors.
-\[\mathrm{MSE}=\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat y_i)^2\]
+\item MAE: the average absolute error in billion VND.
+\[\mathrm{MAE}=\frac{1}{n\cdot 10^9}\sum_{i=1}^{n}|P_i-\hat P_i|\]
 \item RMSE: the square root of MSE.
 \[\mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat y_i)^2}\]
 \item MdAPE: the median absolute percentage error, unaffected by a small number of highly erroneous items.
 \[\mathrm{MdAPE}=100\%\times\operatorname{median}_{1\le i\le n}\left|\frac{P_i-\hat P_i}{P_i}\right|,\qquad P_i=10^{y_i},\quad\hat P_i=10^{\hat y_i}\]
 \end{itemize}
-These are analysed both on the log scale (showing relative error) and on the price scale (in billion VND). We compare the models mainly with the RMSE on the log scale and the MdAPE, because the errors in VND are dominated by a few very expensive houses.\par
+We report $R^2$ and RMSE on the log scale, MAE in billion VND and MdAPE as a percentage. We compare the models mainly with the RMSE on the log scale and the MdAPE, because the errors in VND are dominated by a few very expensive houses.\par
 \endgroup
 
 \section{Results}
