@@ -266,25 +266,25 @@ We used \texttt{curl\_cffi} to send requests because it can imitate Chrome's net
 
 \subsubsection{Crawling batdongsan.com.vn}
 
-\paragraph{Step 1. create URLs} URLs were generated from the district, property category and page number, covering all 30 districts. The crawler was set up for 4 categories, but the final data only keeps 2 of them: private houses and street-front houses.
+\paragraph{Step 1. Create URLs} URLs were generated from the district, property category and page number, covering all 30 districts. The crawler was set up for 4 categories, but the final data only keeps 2 of them: private houses and street-front houses.
 
-\paragraph{Step 2. go through all pages} On the first page, the crawler reads the last page number from the pagination bar. Then it visits every page until the last page, an empty page or a 404 error.
+\paragraph{Step 2. Go through all pages} On the first page, the crawler reads the last page number from the pagination bar. Then it visits every page until the last page, an empty page or a 404 error.
 
-\paragraph{Step 3. read listing cards} For each listing on a page, we get the ID, link, title, price, area and location. We also read embedded listing metadata to get district, ward and street IDs. If a district has no result, the website shows suggested listings from other districts, so we skip them. Repeated VIP listings are removed by checking the ID.
+\paragraph{Step 3. Read listing cards} For each listing on a page, we get the ID, link, title, price, area and location. We also read embedded listing metadata to get district, ward and street IDs. If a district has no result, the website shows suggested listings from other districts, so we skip them. Repeated VIP listings are removed by checking the ID.
 
-\paragraph{Step 4. read detail pages} We open each listing and collect all fields in the information table (price, area, bedrooms, bathrooms, direction, frontage, legal status, floors, furniture, \ldots), plus the description and full address. We keep the raw text and do not clean anything at this step.
+\paragraph{Step 4. Read detail pages} We open each listing and collect all fields in the information table (price, area, bedrooms, bathrooms, direction, frontage, legal status, floors, furniture, \ldots), plus the description and full address. We keep the raw text and do not clean anything at this step.
 
-\paragraph{Step 5. add coordinates and dates} We also get the GPS coordinates and the posting date from each listing page. About 97\% of listings got coordinates and dates. The crawl time of each listing is taken from the log file.
+\paragraph{Step 5. Add coordinates and dates} We also get the GPS coordinates and the posting date from each listing page. About 97\% of listings got coordinates and dates. The crawl time of each listing is taken from the log file.
 
 \subsubsection{Crawling nhatot.com}
 
-\paragraph{Step 1. read JSON data} \texttt{nhatot.com} is built with Next.js and provides listing information as embedded JSON data. We read this JSON directly instead of parsing the visible HTML fields, which is easier and more stable.
+\paragraph{Step 1. Read JSON data} \texttt{nhatot.com} is built with Next.js and provides listing information as embedded JSON data. We read this JSON directly instead of parsing the visible HTML fields, which is easier and more stable.
 
-\paragraph{Step 2. go through pages} For each of the 30 districts, the crawler traverses successive pages by incrementing the page number until no listings remain.
+\paragraph{Step 2. Go through pages} For each of the 30 districts, the crawler traverses successive pages by incrementing the page number until no listings remain.
 
-\paragraph{Step 3. filter old listings} We skip a listing if we already have it, or if it is not active (expired, sold or hidden). This is checked on both the list page and the detail page.
+\paragraph{Step 3. Filter old listings} We skip a listing if we already have it, or if it is not active (expired, sold or hidden). This is checked on both the list page and the detail page.
 
-\paragraph{Step 4. read details} For each listing, we save the ID, title, price, coordinates, posting time, seller, description and link. All other fields (property type, land area, width, length, legal papers, floors, \ldots) are copied with their original names.
+\paragraph{Step 4. Read details} For each listing, we save the ID, title, price, coordinates, posting time, seller, description and link. All other fields (property type, land area, width, length, legal papers, floors, \ldots) are copied with their original names.
 
 \subsubsection{Crawling reliability}
 
@@ -1222,24 +1222,26 @@ Figure~\ref{fig:spatial-eight} compares Spearman correlations with $\log_{10}(\t
 \subsection{Problem formulation}
 \label{sec:formulation}
 We treat price estimation as a supervised regression problem and the target is the base-10 logarithm of the price (in VND).\par
-\textbf{Data split.} The modelling dataset contains 82,962 listings, including 68,138 from 2020 and 14,824 from 2026. We randomly selected 20\% of each year's listings for testing, stratified by district group and using a random seed of 42. The test set contains 16,593 listings (13,628 from 2020 and 2,965 from 2026). We trained all six models on the remaining 66,369 listings (54,510 from 2020 and 11,859 from 2026).\par
-Feature sets: Both models will be trained and validated using two feature sets to investigate the value of spatial features in improving prediction:\par
-\begin{itemize}
-\item Basic set (33 features):
-\item size and shape (5): log\_area, floors, bedrooms, frontage\_m, alley\_width\_m
-\item location (2): latitude, longitude
-\item district (16): an indicator for each district (Ba Đình, Bắc Từ Liêm, Cầu Giấy, Đống Đa, Gia Lâm, Hà Đông, Hai Bà Trưng, Hoài Đức, Hoàn Kiếm, Hoàng Mai, Long Biên, Nam Từ Liêm, Tây Hồ, Thanh Trì, Thanh Xuân, and a group for the other suburban districts)
-\item property type (4): Nhà ngõ hẻm, Nhà mặt phố, Nhà liền kề, Biệt thự
-\item missing value indicators (4): floors\_missing, bedrooms\_missing, frontage\_m\_missing, alley\_width\_m\_missing
-\item period and source (2): is\_2026, is\_nhatot
-\item Spatial set (41 features): the basic set and 8 spatial features: dist\_center\_km, dist\_cbd\_west\_km, dist\_bus\_station\_km, dist\_lake\_km, dist\_hospital\_km, n\_school\_1km, n\_market\_1km and n\_bus\_stop\_1km
+\textbf{Data split:} The modelling dataset contains 82,962 listings, including 68,138 from 2020 and 14,824 from 2026. We randomly selected 20\% of each year's listings for testing, stratified by district group and using a random seed of 42. The test set contains 16,593 listings (13,628 from 2020 and 2,965 from 2026). We trained all six models on the remaining 66,369 listings (54,510 from 2020 and 11,859 from 2026).\par
+\textbf{Feature sets:} Both models will be trained and validated using two feature sets to investigate the value of spatial features in improving prediction:\par
+\begin{itemize}[label=\textbullet]
+\item \textbf{Basic set (33 features):}
+    \begin{itemize}[label={--}]
+    \item size and shape (5): log\_area, floors, bedrooms, frontage\_m, alley\_width\_m
+    \item location (2): latitude, longitude
+    \item district (16): an indicator for each district (Ba Đình, Bắc Từ Liêm, Cầu Giấy, Đống Đa, Gia Lâm, Hà Đông, Hai Bà Trưng, Hoài Đức, Hoàn Kiếm, Hoàng Mai, Long Biên, Nam Từ Liêm, Tây Hồ, Thanh Trì, Thanh Xuân, and a group for the other suburban districts)
+    \item property type (4): Nhà ngõ hẻm, Nhà mặt phố, Nhà liền kề, Biệt thự
+    \item missing value indicators (4): floors\_missing, bedrooms\_missing, frontage\_m\_missing, alley\_width\_m\_missing
+    \item period and source (2): is\_2026, is\_nhatot
+    \end{itemize}
+\item \textbf{Spatial set (41 features):} the basic set and 8 spatial features: dist\_center\_km, dist\_cbd\_west\_km, dist\_bus\_station\_km, dist\_lake\_km, dist\_hospital\_km, n\_school\_1km, n\_market\_1km and n\_bus\_stop\_1km
 \end{itemize}
 The two feature sets are used on the same train and test split, so any performance gap between the models stems from the spatial features.\par
-\textbf{Missing values.} Before imputation, 45.3\% of the 66,369 training listings lacked information on the number of floors, 51.8\% lacked frontage measurements and 92.4\% lacked alley width measurements. None of the 2020 listings reported alley width.\par
+\textbf{Missing values:} Before imputation, 45.3\% of the 66,369 training listings lacked information on the number of floors, 51.8\% lacked frontage measurements and 92.4\% lacked alley width measurements. None of the 2020 listings reported alley width.\par
 For linear models, properties lacking floor, bedroom and alley information are imputed using the most frequent value for that property type. Frontage is imputed using a distance weighted k-nearest neighbour (k=5) approach based on log area, floors, bedrooms and proximity to the city centre.\par
 Tree models retain original missing data as they are capable of managing this during the tree splitting process (Random Forest, XGBoost and LightGBM).\par
 Missing values in the original data are indicated by *\_missing features in all models.~ Furthermore, all imputation is learnt using the training set only.\par
-Hyperparameter tuning: Five-fold cross-validation~\cite{islr} is used to optimize hyperparameters using the training set. The hyperparameter configuration identified as providing the smallest mean validated root mean squared error (on the log scale) for a given model and feature list is subsequently re-trained on the complete training set. Models are then assessed once on the test set.\par
+\textbf{Hyperparameter tuning:} Five-fold cross-validation~\cite{islr} is used to optimize hyperparameters using the training set. The hyperparameter configuration identified as providing the smallest mean validated root mean squared error (on the log scale) for a given model and feature list is subsequently re-trained on the complete training set. Models are then assessed once on the test set.\par
 \subsection{Model implementation}
 \label{sec:model-implementation}
 \subsubsection{Linear regression}
